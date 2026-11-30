@@ -113,25 +113,56 @@
       reward: parts[1] || d.reward,
     };
   }
+  /* ---------- Noise control (class discipline) ----------
+     The class gets ONE warning per day. Every noise click after that adds
+     penaltyPoints (default 15) to the CURRENT dance-break goal, so a noisy
+     class has to earn longer before it gets to dance. Clicks live in an
+     append-only log of immutable records ({ id, day, ts }) beside the round
+     log, so cloud sync (which unions arrays by id) keeps every click.
+
+     A penalty is "paid off" when its dance break is won: each completed
+     round records the penalty that was baked into its target, and only
+     strikes beyond that raise the current goal. A new day starts with a
+     fresh warning and no penalty. */
+  const NOISE_DEFAULTS = { penaltyPoints: 15 };
+
+  function noiseClicksForDay(noiseLog, day) {
+    if (!Array.isArray(noiseLog)) return [];
+    return noiseLog.filter(n => n && n.day === day);
+  }
+  function noiseState(noiseLog, day, penaltyPoints) {
+    const per = Math.max(1, Math.round(Number(penaltyPoints)) || NOISE_DEFAULTS.penaltyPoints);
+    const clicks = noiseClicksForDay(noiseLog, day).length;
+    const strikes = Math.max(0, clicks - 1);   // the first click is the warning
+    return { clicks, warned: clicks >= 1, strikes, penaltyTotal: strikes * per, penaltyPoints: per };
+  }
+
   function goalRoundsForDay(roundLog, day) {
     if (!Array.isArray(roundLog)) return [];
     return roundLog
       .filter(r => r && r.day === day)
       .sort((a, b) => (Number(a.ts) || 0) - (Number(b.ts) || 0) || String(a.id).localeCompare(String(b.id)));
   }
-  function goalState(roundLog, day, cfg) {
+  function goalState(roundLog, day, cfg, noiseLog) {
     const rounds = goalRoundsForDay(roundLog, day);
     const roundIndex = rounds.length;
     const baseline = rounds.length
       ? Math.max(...rounds.map(r => Math.max(0, Number(r.at) || 0)))
       : 0;
+    // Unpaid noise strikes raise the current target; penalties already baked
+    // into won rounds are paid off and don't count again.
+    const noise = noiseState(noiseLog, day, cfg.noisePenalty);
+    const paid = rounds.reduce((sum, r) => sum + Math.max(0, Number(r.penalty) || 0), 0);
+    const penalty = Math.max(0, noise.penaltyTotal - paid);
     return {
       roundIndex,
       roundsWon: rounds.length,
       baseline,
-      target: roundIndex === 0 ? cfg.firstTarget : cfg.nextTarget,
+      target: (roundIndex === 0 ? cfg.firstTarget : cfg.nextTarget) + penalty,
       reward: cfg.reward,
       rounds,
+      noise,
+      penalty,
     };
   }
   function goalProgress(gs, todayTotal) {
@@ -199,8 +230,11 @@
     JIGGLE_PROFILES,
     jiggleProfileFor,
     GOAL_DEFAULTS,
+    NOISE_DEFAULTS,
     clampTarget,
     parseGoalConfig,
+    noiseClicksForDay,
+    noiseState,
     goalRoundsForDay,
     goalState,
     goalProgress,

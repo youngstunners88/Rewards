@@ -156,6 +156,39 @@ async function main() {
     ok("65 points completes round 2", second.done === true, second);
     ok("round 3 is another fresh 65", second.target === 65 && second.baseline === 115 && second.roundsWon === 2, second);
 
+    console.log("\nNoise control (one warning, then +15 per click)");
+    const noise = await evaluate(`(() => {
+      document.querySelectorAll('.modal-backdrop, .noise-flash').forEach(n => n.remove());
+      const btn = document.getElementById('noise-btn');
+      const enabledWithoutSelection = !btn.disabled;
+      btn.click();                            // click 1: the one warning
+      const warn = { target: loadGoal().target, flash: (document.querySelector('.noise-flash') || {}).textContent || '' };
+      btn.click();                            // click 2: gloves off, +15
+      btn.click();                            // click 3: +15 more
+      const struck = { target: loadGoal().target, penalty: loadGoal().penalty,
+        note: document.querySelector('.goal-noise-note').textContent };
+      rewardPoints(95);                       // earn the tougher 95-point break
+      const done = goalProgress(loadGoal()).done;
+      appendGoalRound(loadGoal());            // penalty is paid off by winning
+      const paid = { target: loadGoal().target, penalty: loadGoal().penalty };
+      btn.click();                            // a NEW strike after the break
+      const again = { target: loadGoal().target, warned: loadGoal().noise.warned };
+      const fresh = loadGoal();               // teacher clears today's strikes
+      fresh.noiseLog = fresh.noiseLog.filter(n => n.day !== todayKey());
+      saveGoal(fresh);
+      renderGoalMeter();
+      const cleared = { target: loadGoal().target, warned: loadGoal().noise.warned };
+      document.querySelectorAll('.modal-backdrop, .noise-flash').forEach(n => n.remove());
+      return { enabledWithoutSelection, warn, struck, done, paid, again, cleared };
+    })()`);
+    ok("noise button works with no student selected", noise.enabledWithoutSelection === true, noise);
+    ok("first click is only a warning (goal stays 65)", noise.warn.target === 65 && /warning/i.test(noise.warn.flash), noise.warn);
+    ok("two more clicks add +30 (goal 95)", noise.struck.target === 95 && noise.struck.penalty === 30, noise.struck);
+    ok("meter shows the noise strikes", /2 noise strikes/.test(noise.struck.note), noise.struck);
+    ok("winning the 95-point break pays the penalty off (next goal 65)", noise.done === true && noise.paid.target === 65 && noise.paid.penalty === 0, noise);
+    ok("a later strike raises the new goal to 80, no second warning", noise.again.target === 80 && noise.again.warned === true, noise.again);
+    ok("clearing strikes restores the goal and the warning", noise.cleared.target === 65 && noise.cleared.warned === false, noise.cleared);
+
     console.log("\nRare orb unlock");
     const orb = await evaluate(`(() => {
       document.querySelectorAll('.modal-backdrop').forEach(n => n.remove());

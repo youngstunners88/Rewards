@@ -28,6 +28,24 @@ Click the ⚙ on the goal bar. You can set:
 > The two numbers and the 700/600 point thresholds can also be changed for the
 > whole school in `src/config.js`.
 
+## Noise control (🔊 Too loud!)
+
+The yellow **🔊 Too loud!** button next to the sad face is for the whole
+class — you don't need to select a student first.
+
+1. **First click of the day = the class's one warning.** A yellow banner
+   reminds them what happens next. Nothing else changes.
+2. **Every click after that adds 15 points to the current dance-break
+   goal.** 50 becomes 65, then 80, then 95… The bar shows the extra points,
+   so the class can see exactly what the noise is costing them.
+3. **Winning the dance break pays the penalty off.** After the celebration
+   the next goal is the normal 65 again — unless they get noisy again.
+4. **A new day starts with a fresh warning** and no penalty.
+
+Feeling generous? Open the ⚙ on the goal bar and click **"Clear today's
+noise strikes"** — the goal drops back down and the class gets its warning
+back. The penalty size (15) can be changed in `src/config.js → noise`.
+
 ## Rare Orbs (individual, 700 all-time points)
 
 Orbs are the "special power tool" older students (13–15) actually care about:

@@ -39,6 +39,14 @@ window.REWARDS_CONFIG = {
     reward: "💃 Dance break",
   },
 
+  /* Noise control (class discipline): the first "Too loud!" click each day
+     is the class's one warning; every click after that adds penaltyPoints
+     to the current dance-break goal. Winning the break pays the penalty
+     off; a new day starts with a fresh warning. */
+  noise: {
+    penaltyPoints: 15,
+  },
+
   /* All-time points needed to unlock a rare orb (per student, per class). */
   orbPoints: 700,
 

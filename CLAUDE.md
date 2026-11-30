@@ -17,6 +17,10 @@ A fun, colorful web app that helps teachers track student rewards, behavior, and
 - **Class dance-break ladder:** each day starts at 50 class points; the dance break
   resets the bar to 0 and every later goal is 65 points (`roundLog` in
   `rewards.<class>.goal`, math in `src/logic.js`).
+- **Noise control:** class-wide 🔊 "Too loud!" button — first click each day is the
+  one warning, every later click adds 15 points (`config.js → noise.penaltyPoints`)
+  to the current dance-break goal. Winning the break pays the penalty off; append-only
+  `noiseLog` beside `roundLog`, math in `src/logic.js` (`noiseState`).
 - **Rare Orbs (700 all-time points):** 12 one-of-a-kind kinds per class, a 7-second
   Blender unlock animation, and teacher-mediated swap / hand-over as the only way
   to change kind (`src/orbs.js`, `src/assets/orbs/`).
@@ -88,7 +92,7 @@ A fun, colorful web app that helps teachers track student rewards, behavior, and
 - **School-specific data lives in `src/config.js` / `src/students.js`**, not buried in
   logic. Keep new thresholds configurable so forks don't need code edits.
 - **Bump the `?v=N` cache-bust on every local script/style in `index.html`** when any
-  of them changes (currently `v=29`).
+  of them changes (currently `v=32`).
 
 ## How to run locally
 

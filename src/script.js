@@ -2021,7 +2021,9 @@ const GOAL_REWARDS = [
 const GOAL_LOGIC = window.RewardsLogic;
 const DEFAULT_GOAL_CFG = Object.assign({},
   GOAL_LOGIC.GOAL_DEFAULTS,
-  (window.REWARDS_CONFIG && window.REWARDS_CONFIG.goal) || {});
+  (window.REWARDS_CONFIG && window.REWARDS_CONFIG.goal) || {},
+  { noisePenalty: ((window.REWARDS_CONFIG && window.REWARDS_CONFIG.noise) || {}).penaltyPoints
+      || GOAL_LOGIC.NOISE_DEFAULTS.penaltyPoints });
 
 /* Points the class has earned TODAY (this is what the goal bar and the
    5-point dances count). */
@@ -2037,11 +2039,15 @@ function loadGoal() {
   const versions = Object.keys(cfg).map(Number).filter(Number.isFinite).sort((a, b) => a - b);
   const ver = versions.length ? versions[versions.length - 1] : 0;
   const raw = versions.length ? cfg[String(ver)] : "";
-  const config = GOAL_LOGIC.parseGoalConfig(raw, DEFAULT_GOAL_CFG);
+  // parseGoalConfig only knows the ladder string; the noise penalty comes
+  // from config.js, so re-attach it after parsing.
+  const config = Object.assign(GOAL_LOGIC.parseGoalConfig(raw, DEFAULT_GOAL_CFG),
+    { noisePenalty: DEFAULT_GOAL_CFG.noisePenalty });
   const roundLog = Array.isArray(g.roundLog) ? g.roundLog : [];
+  const noiseLog = Array.isArray(g.noiseLog) ? g.noiseLog : [];
   return Object.assign(
-    { cfgVersion: ver, _cfg: cfg, roundLog, config },
-    GOAL_LOGIC.goalState(roundLog, todayKey(), config));
+    { cfgVersion: ver, _cfg: cfg, roundLog, noiseLog, config },
+    GOAL_LOGIC.goalState(roundLog, todayKey(), config, noiseLog));
 }
 function saveGoal(g, settingsChanged) {
   const cfg = Object.assign({}, g._cfg || {});
@@ -2050,7 +2056,7 @@ function saveGoal(g, settingsChanged) {
     ver = Math.max(ver, ...Object.keys(cfg).map(Number).filter(Number.isFinite), 0) + 1;
     cfg[String(ver)] = `${g.config.firstTarget}|${g.config.nextTarget}|${g.config.reward}`;
   }
-  localStorage.setItem(classKey("goal"), JSON.stringify({ cfg, roundLog: g.roundLog || [] }));
+  localStorage.setItem(classKey("goal"), JSON.stringify({ cfg, roundLog: g.roundLog || [], noiseLog: g.noiseLog || [] }));
 }
 function goalProgress(g) {
   return GOAL_LOGIC.goalProgress(g, classTotalPoints());
@@ -2084,6 +2090,7 @@ function appendGoalRound(g) {
     day: todayKey(),
     at: Math.max(0, classTotalPoints()),
     target: next.target,
+    penalty: next.penalty || 0,   // noise points baked into this goal — paid off by winning it
     reward: next.reward,
     ts: Date.now(),
   });
@@ -2092,8 +2099,52 @@ function appendGoalRound(g) {
 function resetGoalRoundsForToday() {
   const g = loadGoal();
   g.roundLog = (g.roundLog || []).filter(r => r.day !== todayKey());
+  g.noiseLog = (g.noiseLog || []).filter(n => n.day !== todayKey());
   saveGoal(g);
   clearGoalAnnouncedForToday();
+}
+
+/* ---------- Noise control ----------
+   Class-wide discipline button (no student selection needed). The FIRST
+   click today is the class's one warning; every click after that adds
+   noisePenalty points (config.js, default 15) to the current dance-break
+   goal, so a noisy class takes longer to earn its break. Clicks are an
+   append-only log inside rewards.<class>.goal — unique ids, so cloud sync
+   keeps every click from every device. Winning the dance break pays the
+   penalty off; a new day starts with a fresh warning. Pure math lives in
+   logic.js (noiseState / goalState) and is unit-tested. */
+function giveNoise() {
+  const g = loadGoal();
+  const first = !g.noise.warned;
+  const wasDone = goalProgress(g).done;
+  const next = Object.assign({}, g, { noiseLog: (g.noiseLog || []).slice() });
+  next.noiseLog.push({
+    id: `${todayKey()}-n${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    day: todayKey(),
+    ts: Date.now(),
+  });
+  saveGoal(next);
+  const after = loadGoal();
+  // A strike can un-fill a bar that was already celebrated-pending; let the
+  // class earn the bigger goal and celebrate again.
+  if (!first && wasDone) clearGoalAnnouncedForToday();
+  renderGoalMeter();
+  sfx.sad();   // gentle, never harsh — same sound as the sad face
+  if (first) {
+    noiseFlash(`🔊 Noise warning! That's the class's one warning — next time the dance break goal goes up by ${after.noise.penaltyPoints} points.`, true);
+  } else {
+    noiseFlash(`🔊 Too loud! +${after.noise.penaltyPoints} points to the dance break — the goal is now ${after.target}.`, false);
+  }
+}
+function noiseFlash(text, isWarning) {
+  document.querySelectorAll(".noise-flash").forEach(n => n.remove());
+  const n = document.createElement("div");
+  n.className = "noise-flash" + (isWarning ? " noise-flash-warning" : "");
+  n.setAttribute("role", "status");
+  n.textContent = text;
+  document.body.appendChild(n);
+  setTimeout(() => { n.classList.add("leaving"); setTimeout(() => n.remove(), 400); }, 4000);
+  n.addEventListener("click", () => n.remove());
 }
 
 /* ---------- Class dance ----------
@@ -2190,7 +2241,13 @@ function renderGoalMeter() {
       : `${left} more point${left === 1 ? "" : "s"} to ${g.target}${g.roundsWon ? ` · ${g.roundsWon} dance break${g.roundsWon === 1 ? "" : "s"} won today` : ""}`}</div>
     <div class="goal-ladder-note">${g.roundIndex === 0
       ? `First dance break at ${g.config.firstTarget} points · after the reset every goal is ${g.config.nextTarget} points`
-      : `Bar resets after each celebration · next target ${g.config.nextTarget} points`}</div>`;
+      : `Bar resets after each celebration · next target ${g.config.nextTarget} points`}${g.penalty
+      ? ` · includes +${g.penalty} noise points` : ""}</div>
+    <div class="goal-noise-note">${g.noise.warned
+      ? (g.penalty
+        ? `🔇 Warning used · ${g.noise.strikes} noise strike${g.noise.strikes === 1 ? "" : "s"} today · +${g.penalty} on this goal`
+        : `🔇 Warning used · every further noise click adds ${g.noise.penaltyPoints} to the goal`)
+      : `🔊 The class still has its one noise warning today`}</div>`;
   const pr2 = resolvePets(activeClassId());
   const slots = [];
   const ownerList = Object.entries(pr2.owners);
@@ -2299,6 +2356,8 @@ function openGoalSettings() {
   modal.appendChild(el("h2", null, "🎯 Dance-break goals"));
   modal.appendChild(el("p", "help",
     `Each day starts at ${g.config.firstTarget} points. After that dance break the bar resets to 0 and every following goal is ${g.config.nextTarget} points. Change the two targets and the reward below; a new day always starts again at the first target.`));
+  modal.appendChild(el("p", "help",
+    `🔊 Noise control: the class gets one warning per day, then every "Too loud!" click adds ${g.noise.penaltyPoints} points to the current goal. Winning the dance break pays the penalty off.`));
   const makeInput = (label, value, aria) => {
     const input = document.createElement("input");
     input.type = "number"; input.min = "5"; input.max = "1000"; input.step = "5";
@@ -2344,6 +2403,15 @@ function openGoalSettings() {
     closeModal();
     renderGoalMeter();
   }));
+  row.appendChild(button("Clear today's noise strikes", "btn btn-settings", () => {
+    const fresh = loadGoal();
+    fresh.noiseLog = (fresh.noiseLog || []).filter(n => n.day !== todayKey());
+    saveGoal(fresh);
+    clearGoalAnnouncedForToday();
+    closeModal();
+    renderGoalMeter();
+    maybeAnnounceGoal();
+  }));
   row.appendChild(button("Close", "btn btn-settings", closeModal));
   modal.appendChild(row);
   back.appendChild(modal);
@@ -2375,6 +2443,10 @@ function wireTopBar() {
   if (lb) lb.addEventListener("click", toggleLeaderboardScope);
   const addTest = document.getElementById("add-test-score-btn");
   if (addTest) addTest.addEventListener("click", openAddTestScore);
+  // Class-wide: no data-action attribute, so it stays enabled even with no
+  // student selected (updateButtonStates only gates [data-action] buttons).
+  const noise = document.getElementById("noise-btn");
+  if (noise) noise.addEventListener("click", giveNoise);
   document.querySelectorAll("[data-action]").forEach(b => {
     const a = b.getAttribute("data-action");
     b.addEventListener("click", () => {

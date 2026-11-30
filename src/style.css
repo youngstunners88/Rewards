@@ -114,6 +114,7 @@ body {
 .btn-add      { background: var(--accent-2); color: #06343d; }
 .btn-remove   { background: #e63946; color: #fff; }
 .btn-sad      { background: #adb5bd; color: #212529; }
+.btn-noise    { background: #ffd43b; color: #3a2a00; }
 .btn-settings { background: var(--card); color: var(--ink); }
 .btn-ghost    { background: transparent; color: var(--ink); box-shadow: none; border: 2px solid rgba(0,0,0,0.12); }
 .btn-point    { background: var(--good); color: var(--good-ink); }
@@ -511,12 +512,12 @@ body {
 
 /* Chunky "pressable" buttons: a lit top edge + a hard bottom shadow that
    squashes when pressed, so every tap feels physical. */
-.btn-point, .btn-primary, .btn-add, .btn-sad, .btn-remove {
+.btn-point, .btn-primary, .btn-add, .btn-sad, .btn-noise, .btn-remove {
   background-image: var(--btn-shine);
   box-shadow: var(--btn-depth), var(--shadow);
   transition: transform 0.07s ease, box-shadow 0.07s ease, filter 0.15s ease;
 }
-.btn-point:active:not([disabled]), .btn-primary:active, .btn-add:active, .btn-sad:active:not([disabled]) {
+.btn-point:active:not([disabled]), .btn-primary:active, .btn-add:active, .btn-sad:active:not([disabled]), .btn-noise:active {
   transform: translateY(3px);
   box-shadow: 0 1px 0 rgba(0,0,0,0.18), var(--shadow);
 }
@@ -876,6 +877,24 @@ button, .class-tab, .student-card, .card-view-btn { color: var(--ink); }
 
 /* ---- goal meter: round / ladder note ---- */
 .goal-ladder-note { margin-top: 6px; text-align: center; font-size: .78rem; font-weight: 700; color: var(--ink-faint); }
+
+/* ---- noise control: status line + click feedback banner ---- */
+.goal-noise-note { margin-top: 4px; text-align: center; font-size: .78rem; font-weight: 700; color: var(--ink-faint); }
+.noise-flash {
+  position: fixed; top: 14px; left: 50%; transform: translateX(-50%);
+  z-index: 1200; max-width: min(92vw, 560px);
+  background: #ffd43b; color: #3a2a00; border: 3px solid rgba(0,0,0,0.15);
+  border-radius: 16px; padding: 12px 18px;
+  font-weight: 800; font-size: 1rem; text-align: center;
+  box-shadow: var(--shadow); cursor: pointer;
+  animation: noise-flash-in 0.25s ease;
+}
+.noise-flash-warning { background: #ffe8a3; }
+.noise-flash.leaving { opacity: 0; transition: opacity 0.4s ease; }
+@keyframes noise-flash-in {
+  from { opacity: 0; transform: translateX(-50%) translateY(-12px); }
+  to   { opacity: 1; transform: translateX(-50%) translateY(0); }
+}
 
 /* ---- signature jiggle -------------------------------------------------
    logic.js hashes the student id into one of six motion styles plus a

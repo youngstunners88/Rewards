@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.2 — Noise control (one warning, then +15 per click)
+See [2026-11-30-noise-control.md](2026-11-30-noise-control.md).
+- New class-wide 🔊 "Too loud!" button: first click each day is the class's
+  one warning; every click after that adds 15 points (configurable) to the
+  current dance-break goal. Winning the break pays the penalty off; a new
+  day starts fresh. Teachers can clear strikes in the goal settings.
+
 ## 0.3.1 — Leo's class move + rainbow reaction fix
 See [2026-11-26-move-leo-and-rainbow-fix.md](2026-11-26-move-leo-and-rainbow-fix.md).
 - Leo moved from Top Stars 4 to Top Stars 4B A; points, check-ins, tests,

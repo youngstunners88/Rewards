@@ -193,5 +193,58 @@ test("ops are replayed in timestamp order regardless of array order", () => {
   deep(r.owners, { s1: "b", s2: "a" });
 });
 
+console.log("\nNoise control (one warning, then +15 per click)");
+const noise = (n, ts) => ({ id: `${DAY}-n${ts}`, day: DAY, ts });
+test("no clicks -> warning available, no penalty", () => {
+  const s = L.noiseState([], DAY, 15);
+  eq(s.clicks, 0); eq(s.warned, false); eq(s.strikes, 0); eq(s.penaltyTotal, 0);
+});
+test("first click is ONLY a warning — goal stays 50", () => {
+  const log = [noise(1, 10)];
+  const s = L.goalState([], DAY, cfg, log);
+  eq(s.noise.warned, true); eq(s.noise.strikes, 0); eq(s.target, 50); eq(s.penalty, 0);
+});
+test("each click after the warning adds 15 to the current goal", () => {
+  const s2 = L.goalState([], DAY, cfg, [noise(1, 10), noise(2, 20)]);
+  eq(s2.target, 65); eq(s2.penalty, 15); eq(s2.noise.strikes, 1);
+  const s4 = L.goalState([], DAY, cfg, [noise(1, 10), noise(2, 20), noise(3, 30), noise(4, 40)]);
+  eq(s4.target, 95); eq(s4.penalty, 45); eq(s4.noise.strikes, 3);
+});
+test("winning the dance break PAYS the penalty off; next goal is 65 again", () => {
+  const rounds = [{ id: `${DAY}-0`, day: DAY, at: 65, target: 65, penalty: 15, ts: 50 }];
+  const log = [noise(1, 10), noise(2, 20)];
+  const s = L.goalState(rounds, DAY, cfg, log);
+  eq(s.roundIndex, 1); eq(s.target, 65); eq(s.penalty, 0);
+  eq(s.baseline, 65);
+});
+test("a strike AFTER a won break raises the new goal, warning is not re-granted", () => {
+  const rounds = [{ id: `${DAY}-0`, day: DAY, at: 65, target: 65, penalty: 15, ts: 50 }];
+  const log = [noise(1, 10), noise(2, 20), noise(3, 60)];
+  const s = L.goalState(rounds, DAY, cfg, log);
+  eq(s.noise.warned, true); eq(s.noise.strikes, 2);
+  eq(s.target, 80); eq(s.penalty, 15);   // 2 strikes * 15 = 30, minus 15 already paid
+});
+test("a NEW DAY resets the warning and the penalty", () => {
+  const log = [noise(1, 10), noise(2, 20), noise(3, 30)];
+  const s = L.goalState([], "2026-11-26", cfg, log);
+  eq(s.noise.warned, false); eq(s.target, 50); eq(s.penalty, 0);
+});
+test("custom penalty points are honoured", () => {
+  const s = L.goalState([], DAY, Object.assign({}, cfg, { noisePenalty: 10 }), [noise(1, 10), noise(2, 20)]);
+  eq(s.target, 60); eq(s.penalty, 10);
+});
+test("unique noise ids survive a sync union (every click counts)", () => {
+  const a = [noise(1, 10), noise(2, 20)];
+  const b = [noise(1, 10), noise(3, 25)];   // same warning, different strikes
+  const merged = [...a, ...b].filter((r, i, arr) => arr.findIndex(x => x.id === r.id) === i);
+  const s = L.goalState([], DAY, cfg, merged);
+  eq(s.noise.clicks, 3); eq(s.penalty, 30);
+});
+test("legacy rounds without a penalty field still work (paid = 0)", () => {
+  const rounds = [{ id: `${DAY}-0`, day: DAY, at: 50, target: 50, ts: 50 }];
+  const s = L.goalState(rounds, DAY, cfg, [noise(1, 60), noise(2, 70)]);
+  eq(s.target, 80); eq(s.penalty, 15);
+});
+
 console.log(`\n${passed} passed, ${failed} failed\n`);
 if (failed) process.exit(1);

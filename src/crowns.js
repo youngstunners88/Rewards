@@ -72,7 +72,7 @@
   /* Overlay for the avatar frame / detail avatar. */
   function badgeHtml(studentId) {
     const c = crownFor(studentId);
-    return c ? `<span class="avatar-crown" title="${c.name}">${svg(c)}</span>` : "";
+    return c ? `<span class="avatar-crown" title="${c.name}">${svg(c)}</span><span class="card-crown" title="${c.name}" aria-label="Crown: ${c.name}">${svg(c)}</span>` : "";
   }
   window.Crowns = { CROWN_POINTS, CROWNS, SLOTS, resolve, crownFor, claim, svg, badgeHtml };
 })();

@@ -1056,3 +1056,10 @@ button, .class-tab, .student-card, .card-view-btn { color: var(--ink); }
   background: linear-gradient(90deg, #ef476f, #ffd166, #06d6a0, #4cc9f0, #ef476f); background-size: 300% 100%; animation: heroShine 2.2s linear infinite; text-shadow: 0 2px 4px rgba(0,0,0,.45); }
 @keyframes heroShine { to { background-position: 300% 0; } }
 @media (prefers-reduced-motion: reduce) { .hero-banner { animation: none !important; } }
+
+/* round crown badge pinned to the avatar corner, same family as .card-pet / .card-orb */
+.card-crown { position: absolute; right: -10px; bottom: -6px; z-index: 6; width: 46px; height: 46px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  background: var(--card); border: 3px solid var(--gold); box-shadow: 0 0 14px color-mix(in srgb, var(--gold) 70%, transparent), var(--shadow); animation: petFloat 2.6s ease-in-out infinite; pointer-events: none; }
+.card-crown .crown-svg { width: 28px; height: auto; display: block; }
+.detail-avatar .card-crown { display: none; }
+@media (prefers-reduced-motion: reduce) { .card-crown { animation: none !important; } }

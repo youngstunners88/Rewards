@@ -532,7 +532,7 @@ function animatePop(studentId, label) {
   // Every student has their own signature jiggle (deterministic from their id).
   const frame = card.querySelector('[data-role="avatar-frame"]');
   const avatar = frame ? frame.querySelector("img.avatar, .avatar-placeholder") : null;
-  if (window.Crowns && window.Crowns.crownFor(studentId) && frame) {
+  if (window.Crowns && frame && (window.Crowns.crownFor(studentId) || totalScoreFor(studentId) >= window.Crowns.CROWN_POINTS)) {
     window.Crowns.heroDance(frame);          // special crown-holder celebration
   } else if (window.Reactions && typeof window.Reactions.playJiggle === "function") {
     window.Reactions.playJiggle(studentId, avatar);
@@ -1167,7 +1167,7 @@ function openStudentDetail(studentId) {
 
   const head = el("div", "detail-head");
   head.innerHTML = `
-    <div class="detail-avatar${window.Crowns && window.Crowns.crownFor(studentId) ? " has-glory" : ""}">
+    <div class="detail-avatar${window.Crowns && (totalScoreFor(studentId) >= window.Crowns.CROWN_POINTS || window.Crowns.crownFor(studentId)) ? " has-glory" : ""}">
       ${avatarSrc ? `<img src="${avatarSrc}" alt="${student.name}" />` : `<span class="avatar-placeholder">🎭</span>`}
       ${window.Crowns ? window.Crowns.badgeHtml(studentId) : ``}
     </div>
@@ -1799,7 +1799,7 @@ function renderRoster() {
     card.dataset.studentId = s.id;
     card.innerHTML = `
       <span class="card-view-btn" data-role="view-btn" title="View ${s.name}'s records">👁</span>
-      <div class="avatar-frame${avatarSrc ? " has-ring" : " avatar-frame-empty"}${window.Crowns && window.Crowns.crownFor(s.id) ? " has-glory" : ""}" data-role="avatar-frame" style="--ring:${ringPct}" title="${avatarSrc ? "Change avatar" : "Choose an avatar"}">
+      <div class="avatar-frame${avatarSrc ? " has-ring" : " avatar-frame-empty"}${window.Crowns && (totalPts >= window.Crowns.CROWN_POINTS || window.Crowns.crownFor(s.id)) ? " has-glory" : ""}" data-role="avatar-frame" style="--ring:${ringPct}" title="${avatarSrc ? "Change avatar" : "Choose an avatar"}">
         ${avatarSrc
           ? `<img class="avatar" src="${avatarSrc}" alt="${s.name} avatar" loading="lazy" />`
           : `<span class="avatar avatar-placeholder">🎭<br><small>Pick avatar</small></span>`}
@@ -2332,7 +2332,7 @@ function classDance(kind) {
       const slug = avatarSlugForStudent(st.id); const src = slug ? avatarFileFor(slug) : null;
       const pet = petFor(st.id);
       const crown = window.Crowns ? window.Crowns.crownFor(st.id) : null;
-      return `<div class="dancer ${crown ? "dm-hero has-glory" : moves[i % moves.length]}" style="--i:${i}">
+      return `<div class="dancer ${crown || (window.Crowns && totalScoreFor(st.id) >= window.Crowns.CROWN_POINTS) ? "dm-hero has-glory" : moves[i % moves.length]}" style="--i:${i}">
         ${crown ? `<span class="dancer-crown">${window.Crowns.svg(crown, "crown-svg")}</span>` : ""}
         ${src ? `<img src="${src}" alt="" />` : `<span class="dancer-ph">🎭</span>`}
         ${pet ? `<img class="dancer-pet" src="${petImg(pet.slug)}" alt="" />` : ""}

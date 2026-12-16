@@ -74,5 +74,17 @@
     const c = crownFor(studentId);
     return c ? `<span class="avatar-crown" title="${c.name}">${svg(c)}</span><span class="card-crown" title="${c.name}" aria-label="Crown: ${c.name}">${svg(c)}</span>` : "";
   }
-  window.Crowns = { CROWN_POINTS, CROWNS, SLOTS, resolve, crownFor, claim, svg, badgeHtml };
+  /* Special crown-holder celebration: a 2.4s spin-hop-pose routine plus a ring of sparkles. */
+  function heroDance(frameEl) {
+    if (!frameEl) return;
+    const target = frameEl.querySelector("img.avatar, .avatar-placeholder") || frameEl;
+    target.classList.remove("hero-dance"); void target.offsetWidth; target.classList.add("hero-dance");
+    frameEl.classList.add("glory-burst");
+    const sparks = document.createElement("div");
+    sparks.className = "glory-sparks";
+    sparks.innerHTML = Array.from({ length: 10 }, (_, i) => `<i style="--a:${i * 36}deg;--d:${i % 2 ? 46 : 58}px"></i>`).join("");
+    frameEl.appendChild(sparks);
+    setTimeout(() => { target.classList.remove("hero-dance"); frameEl.classList.remove("glory-burst"); sparks.remove(); }, 2500);
+  }
+  window.Crowns = { heroDance, CROWN_POINTS, CROWNS, SLOTS, resolve, crownFor, claim, svg, badgeHtml };
 })();

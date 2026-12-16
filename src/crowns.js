@@ -1,4 +1,4 @@
-/* crowns.js — rare 800-point crowns.
+/* crowns.js — rare 800-point crowns (per class).
    A student with CROWN_POINTS all-time points may choose ONE crown that sits on
    their avatar. Only a handful exist and they are GLOBAL: once a crown is taken
    by any student in any class, nobody else can pick it. Claims live in
@@ -9,11 +9,18 @@
   const CROWN_POINTS = Number(window.REWARDS_CONFIG && window.REWARDS_CONFIG.crownPoints) || 800;
   const LS = "rewards.crownClaims.v1";
   const CROWNS = [
-    { slug: "royal-gold",    name: "Royal Gold Crown",   blurb: "Classic gold with a ruby heart",       c1: "#ffe27a", c2: "#e0a100", gem: "#e63946", gem2: "#4cc9f0" },
-    { slug: "diamond-ice",   name: "Diamond Ice Crown",  blurb: "Frozen diamond that sparkles",         c1: "#e8fbff", c2: "#7fd3f0", gem: "#ffffff", gem2: "#a0e7ff" },
-    { slug: "emerald-leaf",  name: "Emerald Laurel",     blurb: "Golden leaves and emerald gems",       c1: "#c8f27a", c2: "#2f9e44", gem: "#10d070", gem2: "#ffe27a" },
-    { slug: "amethyst-star", name: "Amethyst Star Crown",blurb: "Purple magic with a star on top",      c1: "#e0b3ff", c2: "#8e44ec", gem: "#ff6bd6", gem2: "#ffe27a" },
-    { slug: "flame-king",    name: "Flame Crown",        blurb: "A blazing crown of fire",              c1: "#ffd166", c2: "#ef476f", gem: "#ff9f1c", gem2: "#fff3b0" },
+    { slug: "royal-gold",    name: "Royal Gold Crown",    blurb: "Classic gold with a ruby heart",     c1: "#ffe27a", c2: "#e0a100", gem: "#e63946", gem2: "#4cc9f0" },
+    { slug: "diamond-ice",   name: "Diamond Ice Crown",   blurb: "Frozen diamond that sparkles",       c1: "#e8fbff", c2: "#7fd3f0", gem: "#ffffff", gem2: "#a0e7ff" },
+    { slug: "emerald-leaf",  name: "Emerald Laurel",      blurb: "Golden leaves and emerald gems",     c1: "#c8f27a", c2: "#2f9e44", gem: "#10d070", gem2: "#ffe27a" },
+    { slug: "amethyst-star", name: "Amethyst Star Crown", blurb: "Purple magic with a star on top",    c1: "#e0b3ff", c2: "#8e44ec", gem: "#ff6bd6", gem2: "#ffe27a" },
+    { slug: "flame-king",    name: "Flame Crown",         blurb: "A blazing crown of fire",            c1: "#ffd166", c2: "#ef476f", gem: "#ff9f1c", gem2: "#fff3b0" },
+    { slug: "sapphire-sky",  name: "Sapphire Sky Crown",  blurb: "Deep blue with sky-bright gems",     c1: "#9ec5ff", c2: "#2b59c3", gem: "#00b4d8", gem2: "#ffffff" },
+    { slug: "rose-quartz",   name: "Rose Quartz Crown",   blurb: "Soft pink sparkle and pearls",       c1: "#ffd1e8", c2: "#e8579a", gem: "#ff85c0", gem2: "#fff0f7" },
+    { slug: "sunburst",      name: "Sunburst Crown",      blurb: "Bright orange rays like the sun",    c1: "#ffe08a", c2: "#ff8c1a", gem: "#ffd60a", gem2: "#ff5400" },
+    { slug: "midnight-star", name: "Midnight Star Crown", blurb: "Night-sky blue with silver stars",   c1: "#8d99ff", c2: "#1d1f6b", gem: "#e0e7ff", gem2: "#c0c8ff" },
+    { slug: "jade-dragon",   name: "Jade Dragon Crown",   blurb: "Teal jade with dragon-gold trim",    c1: "#8ff0d0", c2: "#0b8a6a", gem: "#ffd166", gem2: "#b7ffe8" },
+    { slug: "ruby-blaze",    name: "Ruby Blaze Crown",    blurb: "Fierce red rubies, pure power",      c1: "#ff9aa2", c2: "#b3122b", gem: "#ff2d55", gem2: "#ffd166" },
+    { slug: "rainbow-royal", name: "Rainbow Royal Crown", blurb: "Every colour in one super crown",    c1: "#ffd6fb", c2: "#6c8cff", gem: "#ff4d6d", gem2: "#4dff9a" },
   ];
   const SLOTS = CROWNS.length;
 
@@ -30,30 +37,37 @@
     }
     return out;
   }
-  function resolve() {
+  /* Crowns are per CLASS: every class has its own full set. A crown is locked
+     to one student within their class; other classes can still pick it. */
+  function classOf(studentId) {
+    try { return typeof studentClassId === "function" ? studentClassId(studentId) : "all"; } catch (e) { return "all"; }
+  }
+  function resolve(classId) {
     const claims = load().sort((a, b) => a.ts - b.ts || a.studentId.localeCompare(b.studentId));
     const owners = {}, takenSlugs = new Set();
     for (const c of claims) {
+      if (classId && classOf(c.studentId) !== classId) continue;
       if (owners[c.studentId]) continue;       // one crown per student
-      if (takenSlugs.has(c.slug)) continue;    // earlier claimant owns it
+      if (takenSlugs.has(c.slug)) continue;    // earlier claimant in this class owns it
       owners[c.studentId] = c.slug;
       takenSlugs.add(c.slug);
     }
     return { owners, takenSlugs, left: SLOTS - takenSlugs.size };
   }
   function crownFor(studentId) {
-    const slug = resolve().owners[studentId];
+    const slug = resolve(classOf(studentId)).owners[studentId];
     return slug ? CROWNS.find(c => c.slug === slug) : null;
   }
   function claim(studentId, slug, totalPts) {
     if (totalPts < CROWN_POINTS) return false;
-    const r = resolve();
+    const cid = classOf(studentId);
+    const r = resolve(cid);
     if (r.owners[studentId] || r.takenSlugs.has(slug) || !CROWNS.some(c => c.slug === slug)) return false;
     let raw = {};
     try { raw = JSON.parse(localStorage.getItem(LS) || "{}"); } catch { raw = {}; }
     raw[studentId] = `${slug}@${Date.now()}`;
     localStorage.setItem(LS, JSON.stringify(raw));
-    return resolve().owners[studentId] === slug;
+    return resolve(cid).owners[studentId] === slug;
   }
   function svg(crown, cls) {
     const id = "cg-" + crown.slug;
@@ -86,5 +100,5 @@
     frameEl.appendChild(sparks);
     setTimeout(() => { target.classList.remove("hero-dance"); frameEl.classList.remove("glory-burst"); sparks.remove(); }, 2500);
   }
-  window.Crowns = { heroDance, CROWN_POINTS, CROWNS, SLOTS, resolve, crownFor, claim, svg, badgeHtml };
+  window.Crowns = { classOf, heroDance, CROWN_POINTS, CROWNS, SLOTS, resolve, crownFor, claim, svg, badgeHtml };
 })();

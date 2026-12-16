@@ -779,7 +779,7 @@ function maybeOfferCrown(studentId, beforeTotal) {
   const C = window.Crowns; if (!C) return;
   const after = totalScoreFor(studentId);
   if (!(beforeTotal < C.CROWN_POINTS && after >= C.CROWN_POINTS)) return;
-  const r = C.resolve();
+  const r = C.resolve(C.classOf(studentId));
   if (r.owners[studentId] || r.left <= 0) return;
   setTimeout(() => openCrownPicker(studentId, true), 3600);
 }
@@ -814,7 +814,7 @@ function celebrateCrown(studentId, crown) {
     <div class="hero-banner">⚡ SUPER HERO ⚡</div>
     <div class="crown-hero">${window.Crowns.svg(crown, "crown-svg")}</div>
     <h2></h2>
-    <p class="help">${crown.name}: ${crown.blurb}. Nobody else can ever have this crown. 👑</p>`;
+    <p class="help">${crown.name}: ${crown.blurb}. Nobody else in this class can have this crown. 👑</p>`;
   modal.querySelector("h2").textContent = `${name} is now a Super Hero!`;
   const row = el("div", "row");
   row.appendChild(button("Hooray!", "btn btn-primary", () => { try { speechSynthesis.cancel(); } catch (e) {} closeModal(); render(); }));
@@ -835,23 +835,25 @@ function openCrownPicker(studentId, justUnlocked) {
   const C = window.Crowns; if (!C) return;
   const st = allStudentsRaw().find(s => s.id === studentId);
   if (!st) return;
-  const r = C.resolve();
+  const cid = C.classOf(studentId);
+  const cls = CLASSES.find(c => c.id === cid);
+  const r = C.resolve(cid);
   const mine = C.crownFor(studentId);
   const pts = totalScoreFor(studentId);
   const eligible = pts >= C.CROWN_POINTS;
   const back = el("div", "modal-backdrop");
   const modal = el("div", "modal modal-wide pet-picker");
-  modal.appendChild(el("h2", null, mine ? `👑 ${st.name}'s crown` : "👑 Rare crowns"));
+  modal.appendChild(el("h2", null, mine ? `👑 ${st.name}'s crown` : `👑 Rare crowns · ${cls ? cls.label : ""}`));
   if (mine) {
-    modal.appendChild(el("p", "picker-status", `${st.name} wears the ${mine.name}. Only ${C.SLOTS} crowns exist in the whole school.`));
+    modal.appendChild(el("p", "picker-status", `${st.name} wears the ${mine.name}. Each class has ${C.SLOTS} crowns, one per student.`));
   } else if (!eligible) {
     modal.appendChild(el("p", "picker-status",
-      `${st.name} has ${pts} points. Reach ${C.CROWN_POINTS} (${C.CROWN_POINTS - pts} to go) to win a rare crown! Only ${r.left} of ${C.SLOTS} are left.`));
+      `${st.name} has ${pts} points. Reach ${C.CROWN_POINTS} (${C.CROWN_POINTS - pts} to go) to win a rare crown! ${r.left} of ${C.SLOTS} are left in this class.`));
   } else if (r.left <= 0) {
-    modal.appendChild(el("p", "picker-status", `All ${C.SLOTS} crowns have been claimed. Amazing effort!`));
+    modal.appendChild(el("p", "picker-status", `All ${C.SLOTS} crowns in this class have been claimed. Amazing effort!`));
   } else {
     modal.appendChild(el("p", "picker-status pet-hurry",
-      `${justUnlocked ? "🎉 800 points! " : ""}Choose ONE crown for your avatar. Only ${r.left} of ${C.SLOTS} are left, and each can only belong to one student!`));
+      `${justUnlocked ? "🎉 800 points! " : ""}Choose ONE crown for your avatar. ${r.left} of ${C.SLOTS} are left in ${cls ? cls.label : "this class"}, and each can only belong to one student!`));
   }
   const grid = el("div", "pet-grid");
   C.CROWNS.forEach(crown => {
@@ -872,7 +874,7 @@ function openCrownPicker(studentId, justUnlocked) {
                 : (!eligible ? `<span class="pet-lock">🔒 ${C.CROWN_POINTS} pts</span>` : "")}`;
     card.addEventListener("click", () => {
       if (!canPick) return;
-      if (!confirm(`Choose the ${crown.name}? Only one student can have it and it can't be changed.`)) return;
+      if (!confirm(`Choose the ${crown.name}? Only one student in this class can have it and it can't be changed.`)) return;
       if (C.claim(studentId, crown.slug, totalScoreFor(studentId))) { closeModal(); render(); celebrateCrown(studentId, crown); }
       else { alert("Oh no, someone just took that crown! Choose another."); closeModal(); openCrownPicker(studentId, false); }
     });

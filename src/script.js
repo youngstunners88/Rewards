@@ -771,6 +771,116 @@ function openPetPicker(studentId, justUnlocked) {
   document.body.appendChild(back);
 }
 
+
+/* ---------- Rare crowns (800-point prestige reward, global, one owner each) ---------- */
+function maybeOfferCrown(studentId, beforeTotal) {
+  const C = window.Crowns; if (!C) return;
+  const after = totalScoreFor(studentId);
+  if (!(beforeTotal < C.CROWN_POINTS && after >= C.CROWN_POINTS)) return;
+  const r = C.resolve();
+  if (r.owners[studentId] || r.left <= 0) return;
+  setTimeout(() => openCrownPicker(studentId, true), 3600);
+}
+/* Hero announcement: fanfare first, then the browser voice says the name. */
+function announceSuperHero(name) {
+  try {
+    const a = new Audio("./assets/sounds/hero-fanfare.mp3");
+    a.volume = 1;
+    a.play().catch(() => {});
+  } catch (e) { /* sound is cosmetic */ }
+  try {
+    if (!("speechSynthesis" in window)) return;
+    const say = () => {
+      const u = new SpeechSynthesisUtterance(`Attention everyone! ${name} is now a super hero!`);
+      u.rate = 0.9; u.pitch = 0.85; u.volume = 1;
+      const voices = speechSynthesis.getVoices() || [];
+      const v = voices.find(v => /^en/i.test(v.lang) && /male|david|daniel|alex|google uk english male/i.test(v.name)) || voices.find(v => /^en/i.test(v.lang));
+      if (v) u.voice = v;
+      speechSynthesis.cancel();
+      speechSynthesis.speak(u);
+    };
+    setTimeout(say, 1700);   // lands right after the fanfare's opening hits
+  } catch (e) { /* speech is cosmetic */ }
+}
+function celebrateCrown(studentId, crown) {
+  const st = allStudentsRaw().find(s => s.id === studentId);
+  const name = st ? st.name : "Student";
+  const back = el("div", "modal-backdrop pet-celebrate hero-celebrate");
+  const modal = el("div", "modal pet-modal");
+  modal.innerHTML = `
+    <div class="pet-rays"></div>
+    <div class="hero-banner">⚡ SUPER HERO ⚡</div>
+    <div class="crown-hero">${window.Crowns.svg(crown, "crown-svg")}</div>
+    <h2></h2>
+    <p class="help">${crown.name}: ${crown.blurb}. Nobody else can ever have this crown. 👑</p>`;
+  modal.querySelector("h2").textContent = `${name} is now a Super Hero!`;
+  const row = el("div", "row");
+  row.appendChild(button("Hooray!", "btn btn-primary", () => { try { speechSynthesis.cancel(); } catch (e) {} closeModal(); render(); }));
+  modal.appendChild(row);
+  back.appendChild(modal);
+  document.body.appendChild(back);
+  announceSuperHero(name);
+  fireConfettiBurst();
+  setTimeout(fireConfettiBurst, 700);
+  setTimeout(fireConfettiBurst, 1500);
+  setTimeout(fireConfettiBurst, 2400);
+}
+function openCrownPicker(studentId, justUnlocked) {
+  const C = window.Crowns; if (!C) return;
+  const st = allStudentsRaw().find(s => s.id === studentId);
+  if (!st) return;
+  const r = C.resolve();
+  const mine = C.crownFor(studentId);
+  const pts = totalScoreFor(studentId);
+  const eligible = pts >= C.CROWN_POINTS;
+  const back = el("div", "modal-backdrop");
+  const modal = el("div", "modal modal-wide pet-picker");
+  modal.appendChild(el("h2", null, mine ? `👑 ${st.name}'s crown` : "👑 Rare crowns"));
+  if (mine) {
+    modal.appendChild(el("p", "picker-status", `${st.name} wears the ${mine.name}. Only ${C.SLOTS} crowns exist in the whole school.`));
+  } else if (!eligible) {
+    modal.appendChild(el("p", "picker-status",
+      `${st.name} has ${pts} points. Reach ${C.CROWN_POINTS} (${C.CROWN_POINTS - pts} to go) to win a rare crown! Only ${r.left} of ${C.SLOTS} are left.`));
+  } else if (r.left <= 0) {
+    modal.appendChild(el("p", "picker-status", `All ${C.SLOTS} crowns have been claimed. Amazing effort!`));
+  } else {
+    modal.appendChild(el("p", "picker-status pet-hurry",
+      `${justUnlocked ? "🎉 800 points! " : ""}Choose ONE crown for your avatar. Only ${r.left} of ${C.SLOTS} are left, and each can only belong to one student!`));
+  }
+  const grid = el("div", "pet-grid");
+  C.CROWNS.forEach(crown => {
+    const ownerId = Object.keys(r.owners).find(id => r.owners[id] === crown.slug);
+    const owner = ownerId ? allStudentsRaw().find(s => s.id === ownerId) : null;
+    const isMine = ownerId === studentId;
+    const canPick = eligible && !mine && !ownerId;
+    const card = document.createElement("button");
+    card.type = "button";
+    card.className = "pet-card crown-card" + (ownerId ? " claimed" : "") + (isMine ? " mine" : "") + (canPick ? " pickable" : "");
+    card.disabled = !canPick;
+    card.setAttribute("aria-label", `${crown.name}. ${ownerId ? "Owned by " + (owner ? owner.name : "a student") : canPick ? "choose this crown" : "locked until 800 points"}`);
+    card.innerHTML = `
+      <div class="crown-preview">${C.svg(crown, "crown-svg")}</div>
+      <span class="pet-name">${crown.name}</span>
+      <span class="pet-blurb">${crown.blurb}</span>
+      ${ownerId ? `<span class="pet-owner">${isMine ? "✓ Yours" : "Taken · " + (owner ? owner.name : "a student")}</span>`
+                : (!eligible ? `<span class="pet-lock">🔒 ${C.CROWN_POINTS} pts</span>` : "")}`;
+    card.addEventListener("click", () => {
+      if (!canPick) return;
+      if (!confirm(`Choose the ${crown.name}? Only one student can have it and it can't be changed.`)) return;
+      if (C.claim(studentId, crown.slug, totalScoreFor(studentId))) { closeModal(); render(); celebrateCrown(studentId, crown); }
+      else { alert("Oh no, someone just took that crown! Choose another."); closeModal(); openCrownPicker(studentId, false); }
+    });
+    grid.appendChild(card);
+  });
+  modal.appendChild(grid);
+  const row = el("div", "row");
+  row.appendChild(button("Close", "btn btn-settings", closeModal));
+  modal.appendChild(row);
+  back.appendChild(modal);
+  back.addEventListener("click", (e) => { if (e.target === back) closeModal(); });
+  document.body.appendChild(back);
+}
+
 function crossedMilestone(beforeTotal, afterTotal) {
   if (afterTotal <= beforeTotal) return null;
   const beforeTier = Math.floor(beforeTotal / 100);
@@ -785,6 +895,7 @@ function maybeCelebrateMilestone(studentId, beforeTotal) {
   const classBefore = classTotalPoints() - (afterTotal - beforeTotal);
   maybeAnnounceGoal(classBefore);
   maybeOfferPet(studentId, beforeTotal);
+  maybeOfferCrown(studentId, beforeTotal);
   if (window.OrbVault) window.OrbVault.maybeOfferOrb(studentId, beforeTotal);
   const milestone = crossedMilestone(beforeTotal, afterTotal);
   if (!milestone) return;
@@ -1045,6 +1156,7 @@ function openStudentDetail(studentId) {
   head.innerHTML = `
     <div class="detail-avatar">
       ${avatarSrc ? `<img src="${avatarSrc}" alt="${student.name}" />` : `<span class="avatar-placeholder">🎭</span>`}
+      ${window.Crowns ? window.Crowns.badgeHtml(studentId) : ``}
     </div>
     <div>
       <h2 style="margin:0">${student.name}</h2>
@@ -1100,6 +1212,9 @@ function openStudentDetail(studentId) {
 
   const row = el("div", "row");
   row.appendChild(button(petFor(studentId) ? "🐾 View pet" : "🐾 Pets", "btn btn-settings", () => { closeModal(); openPetPicker(studentId, false); }));
+  if (window.Crowns) {
+    row.appendChild(button(window.Crowns.crownFor(studentId) ? "👑 View crown" : "👑 Crown", "btn btn-settings", () => { closeModal(); openCrownPicker(studentId, false); }));
+  }
   if (window.OrbVault) {
     row.appendChild(button("🔮 Orb case", "btn btn-settings", () => { closeModal(); window.OrbVault.openOrbCase(); }));
   }
@@ -1676,6 +1791,7 @@ function renderRoster() {
           ? `<img class="avatar" src="${avatarSrc}" alt="${s.name} avatar" loading="lazy" />`
           : `<span class="avatar avatar-placeholder">🎭<br><small>Pick avatar</small></span>`}
         ${isSad ? `<span class="sad-pin" aria-label="marked sad">☹</span>` : ``}
+        ${window.Crowns ? window.Crowns.badgeHtml(s.id) : ``}
         ${myPet ? `<img class="card-pet" src="${petImg(myPet.slug)}" alt="Pet: ${myPet.name}" title="${myPet.name}" />` : ``}
         ${window.OrbVault ? window.OrbVault.cardBadgeHtml(s.id) : ``}
         ${avatarSrc ? `<span class="level-badge" title="Level ${level}: ${100 - ringPct} points to level ${level + 1}" aria-label="Level ${level}">Lv ${level}</span>` : ``}

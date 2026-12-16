@@ -1038,3 +1038,21 @@ button, .class-tab, .student-card, .card-view-btn { color: var(--ink); }
 @media (prefers-reduced-motion: reduce) {
   .avatar.jiggle, .card-orb, .orb-reveal-img, .orb-reveal { animation: none !important; transition: none !important; }
 }
+
+/* ---- rare 800-point crowns ---- */
+.avatar-crown { position: absolute; left: 50%; top: -22px; transform: translateX(-50%) rotate(-6deg); z-index: 5; width: 52%; max-width: 70px; pointer-events: none;
+  filter: drop-shadow(0 3px 4px rgba(0,0,0,.35)) drop-shadow(0 0 8px color-mix(in srgb, var(--gold) 80%, transparent)); animation: crownBob 2.8s ease-in-out infinite; }
+.avatar-crown .crown-svg { width: 100%; height: auto; display: block; }
+@keyframes crownBob { 0%,100% { transform: translateX(-50%) translateY(0) rotate(-6deg); } 50% { transform: translateX(-50%) translateY(-3px) rotate(-3deg); } }
+.detail-avatar { position: relative; overflow: visible; }
+.detail-avatar img { border-radius: 50%; }
+.detail-avatar .avatar-crown { top: -20px; width: 60%; }
+.crown-preview { width: 100%; display: flex; justify-content: center; padding: 14px 0 6px; }
+.crown-preview .crown-svg { width: 70%; max-width: 130px; height: auto; filter: drop-shadow(0 4px 6px rgba(0,0,0,.3)); }
+.crown-hero { display: flex; justify-content: center; position: relative; margin: 8px 0; }
+.crown-hero .crown-svg { width: 160px; height: auto; filter: drop-shadow(0 6px 10px rgba(0,0,0,.35)); animation: petFloat 2.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .avatar-crown, .crown-hero .crown-svg { animation: none !important; } }
+.hero-banner { font-weight: 900; font-size: 1.5rem; letter-spacing: .12em; text-align: center; color: #fff; padding: 8px 14px; border-radius: 12px; margin-bottom: 4px;
+  background: linear-gradient(90deg, #ef476f, #ffd166, #06d6a0, #4cc9f0, #ef476f); background-size: 300% 100%; animation: heroShine 2.2s linear infinite; text-shadow: 0 2px 4px rgba(0,0,0,.45); }
+@keyframes heroShine { to { background-position: 300% 0; } }
+@media (prefers-reduced-motion: reduce) { .hero-banner { animation: none !important; } }

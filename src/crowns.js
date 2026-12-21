@@ -90,15 +90,20 @@
   }
   /* Special crown-holder celebration: a 2.4s spin-hop-pose routine plus a ring of sparkles. */
   function heroDance(frameEl) {
-    if (!frameEl) return;
-    const target = frameEl.querySelector("img.avatar, .avatar-placeholder") || frameEl;
-    target.classList.remove("hero-dance"); void target.offsetWidth; target.classList.add("hero-dance");
+    if (!frameEl || !frameEl.isConnected) return;
+    if (frameEl.dataset.heroBusy === "1") return;          // never stack runs on one avatar
+    frameEl.dataset.heroBusy = "1";
+    const target = frameEl.querySelector(":scope > img.avatar, :scope > .avatar-placeholder");
+    if (target) { target.classList.remove("hero-dance"); void target.offsetWidth; target.classList.add("hero-dance"); }
     frameEl.classList.add("glory-burst");
     const sparks = document.createElement("div");
     sparks.className = "glory-sparks";
     sparks.innerHTML = Array.from({ length: 10 }, (_, i) => `<i style="--a:${i * 36}deg;--d:${i % 2 ? 46 : 58}px"></i>`).join("");
     frameEl.appendChild(sparks);
-    setTimeout(() => { target.classList.remove("hero-dance"); frameEl.classList.remove("glory-burst"); sparks.remove(); }, 2500);
+    setTimeout(() => {
+      if (target) target.classList.remove("hero-dance");
+      frameEl.classList.remove("glory-burst"); sparks.remove(); delete frameEl.dataset.heroBusy;
+    }, 2500);
   }
   window.Crowns = { classOf, heroDance, CROWN_POINTS, CROWNS, SLOTS, resolve, crownFor, claim, svg, badgeHtml };
 })();

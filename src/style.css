@@ -855,7 +855,7 @@ button, .class-tab, .student-card, .card-view-btn { color: var(--ink); }
 .dance-row { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; max-width: 1000px; }
 .dancer { display: flex; flex-direction: column; align-items: center; width: 92px; position: relative; animation-duration: .48s; animation-iteration-count: infinite; animation-timing-function: ease-in-out; animation-delay: calc(var(--i) * -60ms); }
 .dance-full .dancer { width: 120px; }
-.dancer > img:first-child, .dancer-ph { width: 100%; aspect-ratio: 1; border-radius: 50%; object-fit: cover; border: 4px solid var(--card); background: var(--card); box-shadow: var(--shadow); display: grid; place-items: center; font-size: 2rem; }
+.dancer > img:first-of-type, .dancer-ph { width: 100%; aspect-ratio: 1; border-radius: 50%; object-fit: cover; border: 4px solid var(--card); background: var(--card); box-shadow: var(--shadow); display: grid; place-items: center; font-size: 2rem; }
 .dancer-pet { position: absolute; right: -6px; top: -6px; width: 38px; height: 38px; border-radius: 50%; border: 3px solid var(--gold); object-fit: cover; background: var(--card); }
 .dancer-name { margin-top: 4px; font-weight: 900; font-size: .85rem; color: var(--ink); background: var(--card); padding: 1px 8px; border-radius: 10px; }
 .dm-bounce { animation-name: dBounce; } .dm-spin { animation-name: dSpin; animation-duration: .96s; }
@@ -1095,3 +1095,19 @@ button, .class-tab, .student-card, .card-view-btn { color: var(--ink); }
 .dm-hero { animation-name: dmHero; animation-duration: .9s; z-index: 2; }
 @keyframes dmHero { 0% { transform: translateY(0) scale(1.08) rotate(0); } 25% { transform: translateY(-26px) scale(1.25) rotate(-14deg); } 50% { transform: translateY(0) scale(1.12) rotate(360deg); } 75% { transform: translateY(-20px) scale(1.25) rotate(14deg); } 100% { transform: translateY(0) scale(1.08) rotate(0); } }
 @media (prefers-reduced-motion: reduce) { .has-glory, .has-glory::before, .has-glory::after, .avatar.hero-dance, .dm-hero { animation: none !important; } }
+
+/* safety: dancer avatars can never exceed their box, whatever badges sit beside them */
+.dancer > img { max-width: 100%; }
+.dancer > img.dancer-pet, .dancer > img.dancer-orb { max-width: none; }
+
+/* ---- hard size limits so no glow/dance effect can ever blow an avatar up ---- */
+.avatar-frame { overflow: visible; }
+.avatar-frame > img.avatar, .avatar-frame > .avatar-placeholder { width: 100% !important; height: 100% !important; max-width: 100%; max-height: 100%; object-fit: cover; }
+.detail-avatar > img { width: 100% !important; height: 100% !important; max-width: 100%; object-fit: cover; }
+.glory-sparks { overflow: hidden; width: 100%; height: 100%; max-width: 100%; max-height: 100%; }
+.glory-sparks i { max-width: 10px; max-height: 10px; }
+.avatar-crown, .card-crown { max-width: 70px; max-height: 70px; }
+.card-crown .crown-svg, .avatar-crown .crown-svg { max-width: 100%; }
+.dancer > img:first-of-type, .dancer-ph { max-width: 120px; max-height: 120px; }
+.dancer > img.dancer-pet, .dancer > img.dancer-orb { width: 38px; height: 38px; max-width: 38px; max-height: 38px; }
+.student-card.pop .avatar-frame.has-glory { animation: none; }

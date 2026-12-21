@@ -22,7 +22,7 @@
 // edit this file for day-to-day roster changes. Edit this file only when
 // you want to change the *default* starting roster shipped with the app.
 
-window.DEFAULT_STUDENTS = [
+window.DEFAULT_STUDENTS = (window.REWARDS_TEACHER && window.REWARDS_TEACHER.mode !== "legacy") ? [] : [
   // Top Stars 2 — ages 8-9 — bright, playful, cute cartoon
   { id: "leah",     name: "Leah",     tier: "young" },
   { id: "isabella", name: "Isabella", tier: "young" },

@@ -42,7 +42,7 @@ const server = http.createServer((req, res) => {
     // real sync endpoint. config.js is plain JS, so we just append an override.
     if (rel === "config.js") {
       body = Buffer.concat([data, Buffer.from(
-        "\n/* injected by tests/browser-smoke.js */\nwindow.REWARDS_CONFIG.sync.enabled = false;\n")]);
+        "\n/* injected by tests/browser-smoke.js */\nwindow.REWARDS_CONFIG.sync.enabled = false;\ntry{if(!localStorage.getItem('rewards.profile.v1'))localStorage.setItem('rewards.profile.v1',JSON.stringify({mode:'legacy'}));}catch(e){}\n")]);
     }
     res.writeHead(200, { "Content-Type": TYPES[path.extname(file)] || "application/octet-stream" });
     res.end(body);

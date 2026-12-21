@@ -1018,6 +1018,42 @@ function openSettings() {
   backupRow.appendChild(importBtn);
   modal.appendChild(backupRow);
 
+  if (window.RewardsTeacher && window.RewardsTeacher.mode() === "own") {
+    const T = window.RewardsTeacher;
+    modal.appendChild(el("h3", "detail-section-title", "🔑 My classroom"));
+    modal.appendChild(el("p", "help", "This code opens your classroom on any device. Keep it private: anyone with it can see your class."));
+    const codeBox = el("div", "tw-code"); codeBox.textContent = T.code(); modal.appendChild(codeBox);
+    const cr = el("div", "row"); cr.style.flexWrap = "wrap"; cr.style.justifyContent = "flex-start";
+    cr.appendChild(button("📋 Copy code", "btn btn-settings", () => { try { navigator.clipboard.writeText(T.code()); alert("Code copied."); } catch (e) { prompt("Copy your code:", T.code()); } }));
+    cr.appendChild(button("➕ Add class", "btn btn-add", () => {
+      const name = prompt("Class name (e.g. Period 3 or Grade 2B):"); if (!name || !name.trim()) return;
+      const start = prompt("Start time, 24h like 09:30 (used for check-in points):", "09:00") || "09:00";
+      const id = T.addClass(name, /^\d{1,2}:\d{2}$/.test(start.trim()) ? start.trim().padStart(5, "0") : "09:00");
+      localStorage.setItem(LS_ACTIVE, id); location.reload();
+    }));
+    cr.appendChild(button("✏ Rename class", "btn btn-settings", () => {
+      const c = CLASSES.find(c => c.id === activeClassId()); if (!c) return;
+      const name = prompt("New name for this class:", c.label); if (!name || !name.trim()) return;
+      const start = prompt("Start time (24h HH:MM):", c.startTime) || c.startTime;
+      T.renameClass(c.id, name, /^\d{1,2}:\d{2}$/.test(start.trim()) ? start.trim().padStart(5, "0") : c.startTime); location.reload();
+    }));
+    cr.appendChild(button("🗑 Remove class", "btn btn-remove", () => {
+      const c = CLASSES.find(c => c.id === activeClassId());
+      if (!c || CLASSES.length < 2) { alert("You need at least one class."); return; }
+      if (!confirm(`Remove the tab "${c.label}"? Its points stay saved under your code.`)) return;
+      T.removeClass(c.id); localStorage.removeItem(LS_ACTIVE); location.reload();
+    }));
+    cr.appendChild(button("Switch classroom", "btn btn-settings", () => {
+      const code = prompt("Enter another classroom code. This device will show that classroom instead:");
+      if (!code) return;
+      if (!confirm("This clears this device's local copy (your current classroom stays safe in the cloud under its code). Continue?")) return;
+      if (!T.switchTo(code)) { alert("That code doesn't look right."); return; }
+      const profileKeep = localStorage.getItem(T.profileKey);
+      T.signOut(); localStorage.setItem(T.profileKey, profileKeep); location.reload();
+    }));
+    modal.appendChild(cr);
+  }
+
   modal.appendChild(el("h3", "detail-section-title", "🎨 Look"));
   const picker = el("div", "theme-picker");
   picker.setAttribute("role", "radiogroup");

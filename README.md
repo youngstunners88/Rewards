@@ -11,6 +11,17 @@ No frameworks, no build step, no accounts, no tracking.
 
 ## What's new
 
+- **Many teachers, one site (no accounts).** A first-time visitor sees a welcome
+  screen: *Start my classroom* creates a private random classroom code (empty
+  roster, their own classes), or *Join with a code* opens the same classroom on a
+  second device. Each code is its own private cloud group, so teachers never see
+  or change each other's students. Settings → My classroom shows the code and
+  lets them add / rename / remove classes. Devices that already had data are
+  untouched.
+- **Rare 800-point crowns.** Each class has 12 crown designs, one student each.
+  Crown holders (and anyone at 800+) glow gold and get a hero dance and a spoken
+  super-hero announcement.
+
 - **Dance-break ladder.** Each day starts with a **50-point** class goal. When
   the class reaches it, the dance break resets the bar to 0 and **every goal
   after that is 65 points**. Each celebration is a real round (stored as a log,

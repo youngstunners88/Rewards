@@ -1111,3 +1111,16 @@ button, .class-tab, .student-card, .card-view-btn { color: var(--ink); }
 .dancer > img:first-of-type, .dancer-ph { max-width: 120px; max-height: 120px; }
 .dancer > img.dancer-pet, .dancer > img.dancer-orb { width: 38px; height: 38px; max-width: 38px; max-height: 38px; }
 .student-card.pop .avatar-frame.has-glory { animation: none; }
+
+/* ---- teacher welcome / classroom code ---- */
+#teacher-welcome { position: fixed; inset: 0; z-index: 20000; display: grid; place-items: center; padding: 16px; overflow: auto;
+  background: radial-gradient(circle at 30% 20%, color-mix(in srgb, var(--accent-2) 45%, #fff), color-mix(in srgb, var(--accent) 40%, #fff)); }
+.tw-card { background: var(--card, #fff); color: var(--ink, #222); width: min(440px, 100%); border-radius: 22px; padding: 28px 24px; text-align: center; box-shadow: 0 20px 60px rgba(0,0,0,.25); }
+.tw-emoji { font-size: 3rem; } .tw-card h1 { margin: 6px 0 4px; font-size: 1.7rem; }
+.tw-sub { color: var(--ink-soft, #555); margin: 0 0 18px; } .tw-small { font-size: .9rem; color: var(--ink-soft, #555); margin: 6px 0; }
+.tw-btn { display: block; width: 100%; margin: 10px 0; padding: 14px; border: 0; border-radius: 14px; font: inherit; font-weight: 800; font-size: 1.05rem; cursor: pointer; background: var(--surface-2, #eee); color: var(--ink, #222); }
+.tw-primary { background: var(--accent, #ff6b6b); color: var(--accent-ink, #fff); box-shadow: var(--btn-depth, none); }
+.tw-or { margin: 12px 0 4px; color: var(--ink-faint, #888); font-weight: 700; }
+.tw-input { width: 100%; box-sizing: border-box; padding: 12px; border-radius: 12px; border: 2px solid var(--surface-2, #ddd); font: inherit; text-align: center; letter-spacing: .04em; }
+.tw-code { font-family: ui-monospace, Menlo, monospace; font-weight: 900; font-size: 1.25rem; background: var(--surface-2, #f1f1f1); border-radius: 12px; padding: 14px 8px; margin: 12px 0; user-select: all; word-break: break-all; }
+.tw-err { color: #c62828; font-weight: 700; }

@@ -48,7 +48,7 @@
     const data = {};
     for (let i = 0; i < localStorage.length; i++) {
       const key = localStorage.key(i);
-      if (key && key.startsWith(LS_PREFIX)) data[key] = localStorage.getItem(key);
+      if (key && key.startsWith(LS_PREFIX) && key !== "rewards.profile.v1") data[key] = localStorage.getItem(key);
     }
     return data;
   }

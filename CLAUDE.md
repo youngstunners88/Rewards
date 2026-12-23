@@ -26,6 +26,9 @@ A fun, colorful web app that helps teachers track student rewards, behavior, and
   to change kind (`src/orbs.js`, `src/assets/orbs/`).
 - **Signature jiggles:** each avatar reacts to a point gain in its own deterministic
   way (`src/logic.js` + `src/reactions.js`). Visual effects attach AFTER `render()`.
+- **Help + guided tour:** ❓ Help button (`src/tour.js`) with a skippable tour and a
+  plain-language list of every button. Opens by itself once, for brand-new classrooms only.
+  Update its wording whenever a button is added or changed.
 - **Arrival check-in:** 5+ min early→5, 4 min→3, 3–1 min→2, on time→2, late→1,
   rounded to whole minutes (see `entryTierForDiff` in `src/logic.js`).
 - All data persists in `localStorage` (survives refresh) — including inside the Electron
@@ -92,7 +95,7 @@ A fun, colorful web app that helps teachers track student rewards, behavior, and
 - **School-specific data lives in `src/config.js` / `src/students.js`**, not buried in
   logic. Keep new thresholds configurable so forks don't need code edits.
 - **Bump the `?v=N` cache-bust on every local script/style in `index.html`** when any
-  of them changes (currently `v=41`).
+  of them changes (currently `v=42`).
 
 ## How to run locally
 

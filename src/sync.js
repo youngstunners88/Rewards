@@ -210,9 +210,9 @@
   }
 
   async function backgroundResync() {
-    // Skip while a modal is open or an input is focused, to avoid yanking
+    // Skip while a modal or the help tour is open or an input is focused, to avoid yanking
     // the UI out from under an in-progress edit.
-    if (document.querySelector(".modal-backdrop")) return;
+    if (document.querySelector(".modal-backdrop, .tour")) return;
     const active = document.activeElement;
     if (active && (active.tagName === "INPUT" || active.tagName === "TEXTAREA" || active.tagName === "SELECT")) return;
 

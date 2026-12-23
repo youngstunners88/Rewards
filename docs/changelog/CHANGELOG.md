@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.0 — Help button and guided tour
+See [2026-12-23-help-and-tour.md](2026-12-23-help-and-tour.md).
+- New ❓ Help button: a short tour you can skip, and a plain list of what
+  every button does. New teachers are offered the tour once.
+
 ## 0.3.2 — Noise control (one warning, then +15 per click)
 See [2026-11-30-noise-control.md](2026-11-30-noise-control.md).
 - New class-wide 🔊 "Too loud!" button: first click each day is the class's

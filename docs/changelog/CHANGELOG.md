@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.1 — Jayden's points corrected
+- A developer test on 21 December added 850 fake points and a gold crown to
+  Jayden in Top Stars 4B A. The update removes exactly those. Points from
+  other days are not touched.
+- Cloud sync no longer brings the fake points back, and no longer drops points
+  given while it is downloading.
+- Test copies of the app can no longer write to the real shared classroom.
+
 ## 0.4.0 — Help button and guided tour
 See [2026-12-23-help-and-tour.md](2026-12-23-help-and-tour.md).
 - New ❓ Help button: a short tour you can skip, and a plain list of what

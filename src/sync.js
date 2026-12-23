@@ -53,6 +53,18 @@
     return data;
   }
 
+  /* Known bad data (migrations.js) is repaired in every copy we read. Sync keeps
+     the higher number, so an unrepaired cloud copy would put fake points back. */
+  function repair(snapshot) {
+    return window.RewardsMigrations ? window.RewardsMigrations.applyToSnapshot(snapshot) : snapshot;
+  }
+
+  /* A developer's copy or an automated browser must never write to the real
+     shared classroom: that is how 850 fake points once reached a student. */
+  function isTestCopy() {
+    return navigator.webdriver === true || /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+  }
+
   function isPlainObject(v) {
     return v !== null && typeof v === "object" && !Array.isArray(v);
   }
@@ -141,7 +153,7 @@
     });
     if (!resp.ok) throw new Error("pull failed: " + resp.status);
     const body = await resp.json();
-    return body && typeof body.snapshot === "string" ? JSON.parse(body.snapshot) : null;
+    return body && typeof body.snapshot === "string" ? repair(JSON.parse(body.snapshot)) : null;
   }
 
   async function pushSnapshot(snapshotObj) {
@@ -165,7 +177,6 @@
   }
 
   async function initialSyncAndMerge() {
-    const localBefore = collectLocalSnapshot();
     let cloudData = null;
     try {
       cloudData = await pullOnce();
@@ -173,6 +184,8 @@
       console.warn("[rewards-sync] initial pull failed, staying fully offline for now", err);
       return;
     }
+    // Read this device AFTER the download, so points given meanwhile count.
+    const localBefore = collectLocalSnapshot();
 
     if (!cloudData) {
       // Nothing in the cloud yet — seed it with whatever this device already
@@ -187,7 +200,7 @@
       return;
     }
 
-    const merged = mergeSnapshots(localBefore, cloudData);
+    const merged = repair(mergeSnapshots(localBefore, cloudData));
     const changed = Object.keys(merged).some((k) => localBefore[k] !== merged[k]) ||
       Object.keys(cloudData).some((k) => !(k in localBefore));
 
@@ -216,7 +229,6 @@
     const active = document.activeElement;
     if (active && (active.tagName === "INPUT" || active.tagName === "TEXTAREA" || active.tagName === "SELECT")) return;
 
-    const localBefore = collectLocalSnapshot();
     let cloudData = null;
     try {
       cloudData = await pullOnce();
@@ -224,7 +236,8 @@
       return;
     }
     if (!cloudData) return;
-    const merged = mergeSnapshots(localBefore, cloudData);
+    const localBefore = collectLocalSnapshot();   // after the download, as above
+    const merged = repair(mergeSnapshots(localBefore, cloudData));
     const changed = Object.keys(merged).some((k) => localBefore[k] !== merged[k]);
     if (changed) {
       applyMergedSnapshot(merged);
@@ -234,6 +247,7 @@
 
   // Fully offline mode: no polling, no fetches. localStorage still works.
   if (CFG.enabled === false) return;
+  if (window.REWARDS_TEACHER && window.REWARDS_TEACHER.mode === "legacy" && isTestCopy() && !CFG.allowLocalhost) return;
 
   initialSyncAndMerge();
   setInterval(checkAndPushIfDirty, POLL_MS);

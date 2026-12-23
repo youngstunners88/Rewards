@@ -7,7 +7,18 @@
  * No build step, no environment variables — just edit this file and refresh.
  */
 window.REWARDS_CONFIG = {
-  /* Cloud sync is single-tenant by default (it ships pointed at the original
+  /* Teacher accounts: sign in with Google, Microsoft/Outlook, Yahoo or GitHub.
+     Empty = switched off and no sign-in buttons are shown. Create a free
+     Supabase project and paste its URL and PUBLISHABLE key here (that key is
+     made to be public; never put a secret key in this file).
+     Step by step: docs/guides/teacher-accounts.md */
+  accounts: {
+    supabaseUrl: "",
+    publishableKey: "",
+    providers: ["google", "azure", "yahoo", "github"],
+  },
+
+  /* Cloud sync for classroom codes runs on one shared helper by default (it ships pointed at the original
      author's helper). For a self-hosted / offline fork either set enabled to
      false, or point endpoint + groupId at your own sync service. */
   sync: {
@@ -17,7 +28,7 @@ window.REWARDS_CONFIG = {
   },
 
   /* Optional AI lesson-summary endpoint (Lesson Log button). Set to null to
-     hide nothing — the button just fails gracefully offline. */
+     switch the summary off; nothing is then sent anywhere. */
   lessonSummaryEndpoint: "https://lyra-70fe0d09.base44.app/functions/generateLessonSummary",
 
   /* Your classes: [{ id, label, tier, startTime }, ...].

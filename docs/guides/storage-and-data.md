@@ -1,16 +1,16 @@
 # Storage & data
 
-This app is 100% client-side. **All data lives in your browser's
-`localStorage`**, not on a server — including when running as the
-Electron desktop app (Electron's Chromium engine has its own local
-`localStorage` per installed app, so nothing changes).
+The app always works from your browser's `localStorage`, so it keeps going
+offline. What happens beyond that depends on how you use it:
 
-That means:
-- Data is per-device, per-browser (or per desktop-app install). Each
-  teacher's laptop keeps its own roster.
-- Clearing browser data (or uninstalling the desktop app) wipes all
-  points, sad faces, and avatar claims.
-- Switching computers starts a fresh roster — see "Migrating data" below.
+| You use | Where a copy is kept | Who can open it |
+|---|---|---|
+| A teacher account | Your own row in the site's database | Only you, signed in |
+| A classroom code | The site's sync service | Anyone who has the code |
+| Sync switched off in `config.js` | Nowhere else | This device only |
+
+Clearing browser data removes the copy on the device. **Settings → Backup all
+data** saves a file you can restore later.
 
 ## Keys used
 
@@ -39,9 +39,11 @@ The **Settings → Reset to default class** button wipes points, history,
 and sad faces (avatar claims are untouched — free an avatar from the
 picker itself if you need to release it).
 
-## Migrating data between devices
+## Moving to another device
 
-There is no built-in cloud sync (by design — see
-`planning/decisions/0002-localstorage-no-backend.md`). To move a roster
-to a new laptop, use your browser's own localStorage export/import, or
-re-pick avatars and re-enter points on the new device.
+Sign in to the same account, or enter the same classroom code. Without either,
+use **Backup all data** on the old device and **Restore from backup** on the new one.
+
+## Deleting data
+
+**Settings → Delete my account** erases a teacher's account and everything saved in it.

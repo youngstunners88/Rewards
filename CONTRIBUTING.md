@@ -9,8 +9,11 @@ Thanks for helping make a free, open-source classroom tool for teachers. 💛
   `src/script.js` and change a point value without learning a toolchain.
 - **No runtime CDNs, no tracking.** All assets are local so the app works
   offline once loaded.
-- **localStorage only.** No cookies, no accounts, no cloud database. The
-  optional sync service is documented in `src/config.js` and can be disabled.
+- **localStorage first.** The app must work offline and without an account.
+  Accounts and cloud sync are optional and switched in `src/config.js`.
+- **Never test against a real classroom.** Use made-up names and points; local
+  copies deliberately don't sync the shared classroom.
+- **No real student data in the repository**, including screenshots.
 - **Kid-friendly by default.** Reactions are cheerful, discipline feedback is
   gentle, and nothing is scary.
 - **Keep comments short and explain WHY.** The code says what.
@@ -39,15 +42,18 @@ Both are plain data files.
 | `src/migrations.js` | Carries a moved student's points/records/pets/orbs to the new class |
 | `src/reactions.js` | Sounds, reaction videos, per-student jiggle |
 | `src/style.css` / `themes.css` | All styling |
-| `src/sync.js` | Optional additive cloud sync |
+| `src/sync.js` / `merge.js` | Optional cloud sync, and the pure merge rules |
+| `src/teacher.js` / `auth.js` | Whose classroom this is; optional teacher accounts |
+| `supabase/` | Database setup for teacher accounts |
 | `tests/` | Unit + browser smoke tests |
 | `planning/`, `docs/`, `ops/` | Specs, teacher guides, deployment notes |
 
 ## Tests
 
 ```bash
-npm test                          # pure logic + class-move migrations: 49 assertions
+npm test                          # pure logic, class moves, merge rules
 npm run test:browser              # real Chromium via CDP (needs chromium on PATH)
+npm run test:accounts             # sign-in + sync against a mock server (needs playwright)
 npm run test:assets               # orb/reaction assets + durations (needs ffprobe)
 ```
 
@@ -59,7 +65,7 @@ every push and pull request.
 
 ## Cache busting
 
-`src/index.html` appends `?v=29` to every local script/style. If you change a
+`src/index.html` appends `?v=N` to every local script/style. If you change a
 JS/CSS file, bump that number on **all** of them, otherwise school browsers
 can keep serving the old file from cache.
 

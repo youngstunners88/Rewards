@@ -246,5 +246,14 @@ test("legacy rounds without a penalty field still work (paid = 0)", () => {
   eq(s.target, 80); eq(s.penalty, 15);
 });
 
+console.log("\nDay keys");
+test("both spellings of one date are read as one day", () => {
+  const d = { "2027-1-5": { a: 2 }, "2027-01-05": { a: 10, b: 3 }, "2027-1-6": { a: 1 } };
+  eq(JSON.stringify(L.pointsOnDay(d, "2027-1-5")), '{"a":12,"b":3}');
+});
+test("days sort by date, not alphabetically", () => {
+  eq(["2026-12-1", "2026-9-30", "2027-1-2"].sort(L.compareDays).join(), "2026-9-30,2026-12-1,2027-1-2");
+});
+
 console.log(`\n${passed} passed, ${failed} failed\n`);
 if (failed) process.exit(1);

@@ -1,7 +1,7 @@
 /* crowns.js — rare 800-point crowns (per class).
    A student with CROWN_POINTS all-time points may choose ONE crown that sits on
-   their avatar. Only a handful exist and they are GLOBAL: once a crown is taken
-   by any student in any class, nobody else can pick it. Claims live in
+   their avatar. Every class has its own full set, and each design belongs to one
+   student in that class. Claims live in
    rewards.crownClaims.v1 as { studentId: "<slug>@<timestamp>" } and sync with
    the other rewards.* keys. If two devices claim the same crown, the earliest
    timestamp wins (ties by student id), so every device derives the same owner. */

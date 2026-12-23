@@ -1124,3 +1124,8 @@ button, .class-tab, .student-card, .card-view-btn { color: var(--ink); }
 .tw-input { width: 100%; box-sizing: border-box; padding: 12px; border-radius: 12px; border: 2px solid var(--surface-2, #ddd); font: inherit; text-align: center; letter-spacing: .04em; }
 .tw-code { font-family: ui-monospace, Menlo, monospace; font-weight: 900; font-size: 1.25rem; background: var(--surface-2, #f1f1f1); border-radius: 12px; padding: 14px 8px; margin: 12px 0; user-select: all; word-break: break-all; }
 .tw-err { color: #c62828; font-weight: 700; }
+.tw-provider { display: flex; align-items: center; gap: 12px; text-align: left; color: var(--ink, #222); }
+.tw-provider-icon { flex: none; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; color: #fff; font-size: .9rem; font-weight: 900; }
+.fix-points-list { max-height: 50vh; overflow-y: auto; margin: 10px 0; }
+.fix-points-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 2px; font-weight: 700; }
+.fix-points-row input { width: 110px; }

@@ -307,7 +307,7 @@ function allEntriesFor(studentId) {
     const e = state.entries[day]?.[studentId];
     if (e) out.push({ day, ...e });
   }
-  out.sort((a, b) => b.day.localeCompare(a.day));
+  out.sort((a, b) => window.RewardsLogic.compareDays(b.day, a.day));
   return out;
 }
 
@@ -441,6 +441,7 @@ function giveSad() {
   state.sad[state.selectedId] = true;
   pendingComeback.add(state.selectedId);
   saveSad();
+  saveCurrentDate();     // so tomorrow knows these faces are from today
   sfx.sad();
   resetStreak();
   render();
@@ -465,6 +466,9 @@ function removeStudent(id) {
   freeAvatarForStudent(id);
   // Their rare orb returns to the unclaimed pool instead of being lost.
   if (window.OrbVault) window.OrbVault.releaseOrbForStudent(id);
+  // Same for their pet and crown, which used to stay locked forever.
+  dropClaim(classKey("pets", studentClassId(id)), id);
+  dropClaim("rewards.crownClaims.v1", id);
   delete state.sad[id];
   for (const day of Object.keys(state.dayScores)) {
     if (state.dayScores[day]) {
@@ -483,6 +487,59 @@ function removeStudent(id) {
   saveTests();
   closeModal();
   render();
+}
+
+function dropClaim(key, studentId) {
+  let claims = {};
+  try { claims = JSON.parse(localStorage.getItem(key) || "{}"); } catch { return; }
+  if (!claims || !(studentId in claims)) return;
+  delete claims[studentId];
+  localStorage.setItem(key, JSON.stringify(claims));
+}
+
+/* ---------- Correcting a day's points ----------
+   A teacher must be able to see WHERE a total comes from and fix a wrong day. */
+function openFixPoints(studentId) {
+  const student = allStudentsRaw().find(s => s.id === studentId);
+  if (!student) return;
+  const days = Object.keys(state.dayScores)
+    .filter(k => typeof state.dayScores[k][studentId] === "number")
+    .sort((a, b) => window.RewardsLogic.compareDays(b, a));
+  const back = el("div", "modal-backdrop");
+  const modal = el("div", "modal");
+  modal.appendChild(el("h2", null, `✏ Fix ${student.name}'s points`));
+  modal.appendChild(el("p", "help", days.length
+    ? `All-time total: ${totalScoreFor(studentId)}. These are the points saved for each day. Change any day that is wrong.`
+    : "No points recorded yet."));
+  const list = el("div", "fix-points-list");
+  const inputs = days.map(day => {
+    const row = el("label", "fix-points-row", `${formatDayKeyShort(day)}, ${day.split("-")[0]}`);
+    const input = document.createElement("input");
+    input.type = "number"; input.min = "0"; input.step = "1";
+    input.value = String(state.dayScores[day][studentId]);
+    input.dataset.day = day;
+    row.appendChild(input);
+    list.appendChild(row);
+    return { day, input, was: state.dayScores[day][studentId] };
+  });
+  modal.appendChild(list);
+  const row = el("div", "row");
+  row.appendChild(button("Cancel", "btn btn-settings", closeModal));
+  if (days.length) row.appendChild(button("Save", "btn btn-primary", () => {
+    const edits = inputs.filter(i => i.input.value !== String(i.was));
+    if (edits.some(i => !/^\d+$/.test(i.input.value))) { alert("Use whole numbers, 0 or more."); return; }
+    edits.forEach(i => {
+      if (!state.dayScores[i.day]) state.dayScores[i.day] = {};
+      state.dayScores[i.day][studentId] = Number(i.input.value);
+    });
+    if (edits.length) saveDayScores();
+    closeModal();
+    render();
+  }));
+  modal.appendChild(row);
+  back.appendChild(modal);
+  back.addEventListener("click", (e) => { if (e.target === back) closeModal(); });
+  document.body.appendChild(back);
 }
 
 function addStudent(name, classId) {
@@ -703,8 +760,8 @@ function celebratePet(studentId, pet) {
   modal.innerHTML = `
     <div class="pet-rays"></div>
     <img class="pet-hero" src="${petImg(pet.slug)}" alt="${pet.name}" />
-    <h2>${st ? st.name : "Student"} won ${pet.name}!</h2>
-    <p class="help">${pet.blurb}. This pet belongs to ${st ? st.name : "them"} forever. 🎉</p>`;
+    <h2>${esc(st ? st.name : "Student")} won ${pet.name}!</h2>
+    <p class="help">${pet.blurb}. This pet belongs to ${esc(st ? st.name : "them")} forever. 🎉</p>`;
   const row = el("div", "row");
   row.appendChild(button("Hooray!", "btn btn-primary", () => { closeModal(); render(); }));
   modal.appendChild(row);
@@ -754,7 +811,7 @@ function openPetPicker(studentId, justUnlocked) {
       <img src="${petImg(pet.slug)}" alt="" loading="lazy" />
       <span class="pet-name">${pet.name}</span>
       <span class="pet-blurb">${pet.blurb}</span>
-      ${ownerId ? `<span class="pet-owner">${isMine ? "✓ Yours" : "Owned by " + (owner ? owner.name : "a classmate")}</span>`
+      ${ownerId ? `<span class="pet-owner">${isMine ? "✓ Yours" : "Owned by " + esc(owner ? owner.name : "a classmate")}</span>`
                 : (!eligible ? `<span class="pet-lock">🔒 ${PET_POINTS} pts</span>` : "")}`;
     card.addEventListener("click", () => {
       if (!canPick) return;
@@ -870,7 +927,7 @@ function openCrownPicker(studentId, justUnlocked) {
       <div class="crown-preview">${C.svg(crown, "crown-svg")}</div>
       <span class="pet-name">${crown.name}</span>
       <span class="pet-blurb">${crown.blurb}</span>
-      ${ownerId ? `<span class="pet-owner">${isMine ? "✓ Yours" : "Taken · " + (owner ? owner.name : "a student")}</span>`
+      ${ownerId ? `<span class="pet-owner">${isMine ? "✓ Yours" : "Taken · " + esc(owner ? owner.name : "a student")}</span>`
                 : (!eligible ? `<span class="pet-lock">🔒 ${C.CROWN_POINTS} pts</span>` : "")}`;
     card.addEventListener("click", () => {
       if (!canPick) return;
@@ -932,6 +989,10 @@ function fireMilestone(studentId, name, milestone) {
 }
 
 /* ---------- DOM helpers ---------- */
+// Names are typed by people: "Zoë <3" must show as text, never run as HTML.
+function esc(v) {
+  return String(v == null ? "" : v).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+}
 function el(tag, cls, text) {
   const n = document.createElement(tag);
   if (cls) n.className = cls;
@@ -1018,13 +1079,32 @@ function openSettings() {
   backupRow.appendChild(importBtn);
   modal.appendChild(backupRow);
 
-  if (window.RewardsTeacher && window.RewardsTeacher.mode() === "own") {
-    const T = window.RewardsTeacher;
-    modal.appendChild(el("h3", "detail-section-title", "🔑 My classroom"));
-    modal.appendChild(el("p", "help", "This code opens your classroom on any device. Keep it private: anyone with it can see your class."));
-    const codeBox = el("div", "tw-code"); codeBox.textContent = T.code(); modal.appendChild(codeBox);
+  const T = window.RewardsTeacher, A = window.RewardsAuth;
+  const mode = T ? T.mode() : "legacy";
+  if (mode === "account") {
+    modal.appendChild(el("h3", "detail-section-title", "👤 My account"));
+    const sync = window.RewardsSync.status();
+    modal.appendChild(el("p", "help", `Signed in as ${T.email() || "your account"}. ` +
+      (sync.status === "error" ? `⚠ Not saved to your account yet: ${sync.lastError}.` : "Your classes are saved to your account.")));
+    const ar = el("div", "row"); ar.style.flexWrap = "wrap"; ar.style.justifyContent = "flex-start";
+    ar.appendChild(button("Sign out", "btn btn-settings", () => T.signOutAccount()));
+    ar.appendChild(button("Delete my account", "btn btn-remove", async () => {
+      if (!confirm("Delete your account and every class, student and point saved in it? This can't be undone. Download a backup first if you may need it.")) return;
+      try { await T.deleteAccount(); } catch (err) { alert("Couldn't delete the account: " + err.message); }
+    }));
+    modal.appendChild(ar);
+    if (!A.session()) T.signInButtons(modal);      // sign-in ran out: let them renew it here
+  } else if (A && A.enabled) {
+    modal.appendChild(el("h3", "detail-section-title", "👤 Teacher account"));
+    modal.appendChild(el("p", "help", "Sign in to keep your classes in your own account and open them on any device."));
+    T.signInButtons(modal);
+  }
+  if (mode === "own" || mode === "account") {
+    modal.appendChild(el("h3", "detail-section-title", mode === "own" ? "🔑 My classroom" : "🏫 My classes"));
+    if (mode === "own") modal.appendChild(el("p", "help", "This code opens your classroom on any device. Keep it private: anyone with it can see your class."));
+    if (mode === "own") modal.appendChild(el("div", "tw-code", T.code()));
     const cr = el("div", "row"); cr.style.flexWrap = "wrap"; cr.style.justifyContent = "flex-start";
-    cr.appendChild(button("📋 Copy code", "btn btn-settings", () => { try { navigator.clipboard.writeText(T.code()); alert("Code copied."); } catch (e) { prompt("Copy your code:", T.code()); } }));
+    if (mode === "own") cr.appendChild(button("📋 Copy code", "btn btn-settings", () => { try { navigator.clipboard.writeText(T.code()); alert("Code copied."); } catch (e) { prompt("Copy your code:", T.code()); } }));
     cr.appendChild(button("➕ Add class", "btn btn-add", () => {
       const name = prompt("Class name (e.g. Period 3 or Grade 2B):"); if (!name || !name.trim()) return;
       const start = prompt("Start time, 24h like 09:30 (used for check-in points):", "09:00") || "09:00";
@@ -1040,16 +1120,16 @@ function openSettings() {
     cr.appendChild(button("🗑 Remove class", "btn btn-remove", () => {
       const c = CLASSES.find(c => c.id === activeClassId());
       if (!c || CLASSES.length < 2) { alert("You need at least one class."); return; }
-      if (!confirm(`Remove the tab "${c.label}"? Its points stay saved under your code.`)) return;
+      if (!confirm(`Remove the tab "${c.label}"? Its points stay saved.`)) return;
       T.removeClass(c.id); localStorage.removeItem(LS_ACTIVE); location.reload();
     }));
-    cr.appendChild(button("Switch classroom", "btn btn-settings", () => {
+    if (mode === "own") cr.appendChild(button("Switch classroom", "btn btn-settings", () => {
       const code = prompt("Enter another classroom code. This device will show that classroom instead:");
       if (!code) return;
-      if (!confirm("This clears this device's local copy (your current classroom stays safe in the cloud under its code). Continue?")) return;
-      if (!T.switchTo(code)) { alert("That code doesn't look right."); return; }
-      const profileKeep = localStorage.getItem(T.profileKey);
-      T.signOut(); localStorage.setItem(T.profileKey, profileKeep); location.reload();
+      if (!T.validCode(code)) { alert("That code doesn't look right."); return; }
+      if (!confirm("Open that classroom on this device? Write down your current code first, so you can come back to it.")) return;
+      T.switchTo(code);
+      location.reload();
     }));
     modal.appendChild(cr);
   }
@@ -1068,7 +1148,7 @@ function openSettings() {
     b.type = "button";
     b.dataset.theme = t.id;
     b.setAttribute("role", "radio");
-    b.innerHTML = `<span class="dots">${t.dots.map(c => `<i style="background:${c}"></i>`).join("")}</span><span>${t.label}</span>`;
+    b.innerHTML = `<span class="dots">${t.dots.map(c => `<i style="background:${c}"></i>`).join("")}</span><span>${esc(t.label)}</span>`;
     b.addEventListener("click", () => { setTheme(t.id); refreshPicker(); });
     picker.appendChild(b);
   });
@@ -1092,7 +1172,7 @@ function downloadBackup() {
   const data = {};
   for (let i = 0; i < localStorage.length; i++) {
     const key = localStorage.key(i);
-    if (key && key.startsWith(LS_PREFIX)) data[key] = localStorage.getItem(key);
+    if (window.RewardsMerge.isSyncable(key)) data[key] = localStorage.getItem(key);
   }
   const payload = { app: "rewards-backup", version: 1, savedAt: new Date().toISOString(), data };
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
@@ -1114,7 +1194,8 @@ function restoreBackupFromFile(file) {
       const payload = JSON.parse(reader.result);
       const data = payload && payload.data ? payload.data : payload;
       if (!data || typeof data !== "object") throw new Error("Invalid backup file");
-      const keys = Object.keys(data).filter(k => k.startsWith(LS_PREFIX));
+      // Never let a file change who is signed in or which classroom this is.
+      const keys = Object.keys(window.RewardsMerge.onlySyncable(data));
       if (!keys.length) throw new Error("No Rewards data found in this file");
       if (!confirm(`Restore ${keys.length} saved item(s) from this backup? This will overwrite current data on this device.`)) return;
       keys.forEach(k => localStorage.setItem(k, data[k]));
@@ -1151,7 +1232,7 @@ function openAvatarPicker(studentId) {
     item.innerHTML = `
       <img src="./assets/images/avatars/${a.file}" alt="${a.name}" loading="lazy" />
       <span class="avatar-picker-name">${a.name}</span>
-      ${isTaken ? `<span class="avatar-picker-taken-badge">Taken${takenName ? " · " + takenName : ""}</span>` : ""}
+      ${isTaken ? `<span class="avatar-picker-taken-badge">Taken${takenName ? " · " + esc(takenName) : ""}</span>` : ""}
       ${isMine ? `<span class="avatar-picker-mine-badge">✓ Current</span>` : ""}`;
     item.addEventListener("click", () => {
       if (isTaken) return;
@@ -1196,7 +1277,7 @@ function openStudentDetail(studentId) {
   const cls = CLASSES.find(c => c.id === activeClassId());
   const slug = avatarSlugForStudent(studentId);
   const avatarSrc = slug ? avatarFileFor(slug) : null;
-  const todayBag = state.dayScores[state.currentDateKey] || {};
+  const todayBag = window.RewardsLogic.pointsOnDay(state.dayScores, state.currentDateKey);
 
   const back = el("div", "modal-backdrop");
   const modal = el("div", "modal modal-wide");
@@ -1204,12 +1285,12 @@ function openStudentDetail(studentId) {
   const head = el("div", "detail-head");
   head.innerHTML = `
     <div class="detail-avatar${window.Crowns && (totalScoreFor(studentId) >= window.Crowns.CROWN_POINTS || window.Crowns.crownFor(studentId)) ? " has-glory" : ""}">
-      ${avatarSrc ? `<img src="${avatarSrc}" alt="${student.name}" />` : `<span class="avatar-placeholder">🎭</span>`}
+      ${avatarSrc ? `<img src="${avatarSrc}" alt="${esc(student.name)}" />` : `<span class="avatar-placeholder">🎭</span>`}
       ${window.Crowns ? window.Crowns.badgeHtml(studentId) : ``}
     </div>
     <div>
-      <h2 style="margin:0">${student.name}</h2>
-      <p class="help" style="margin:4px 0 0">${cls ? cls.label : ""}</p>
+      <h2 style="margin:0">${esc(student.name)}</h2>
+      <p class="help" style="margin:4px 0 0">${esc(cls ? cls.label : "")}</p>
     </div>
   `;
   modal.appendChild(head);
@@ -1274,6 +1355,7 @@ function openStudentDetail(studentId) {
       render();
     }));
   }
+  row.appendChild(button("✏ Fix points", "btn btn-settings", () => { closeModal(); openFixPoints(studentId); }));
   row.appendChild(button("🗑 Remove student", "btn btn-remove", () => removeStudent(studentId)));
   row.appendChild(button("Close", "btn btn-settings", closeModal));
   modal.appendChild(row);
@@ -1327,8 +1409,7 @@ function resizeDataUrlForUpload(dataUrl, maxWidth) {
   });
 }
 
-const LESSON_SUMMARY_ENDPOINT = (window.REWARDS_CONFIG && window.REWARDS_CONFIG.lessonSummaryEndpoint)
-  || "https://lyra-70fe0d09.base44.app/functions/generateLessonSummary";
+const LESSON_SUMMARY_ENDPOINT = (window.REWARDS_CONFIG && window.REWARDS_CONFIG.lessonSummaryEndpoint) || null;
 const LESSON_LOG_MAX_IMAGES = 3;
 
 // Chris's real weekly timetable (from the printed schedule photo), used to
@@ -1632,6 +1713,10 @@ function openLessonLog() {
   async function generateSummary() {
     const notesText = notesArea.value.trim();
     if (!pastedImages.length && !notesText) return;
+    if (!LESSON_SUMMARY_ENDPOINT) {
+      statusMsg.textContent = "Lesson summaries are switched off for this school (see config.js).";
+      return;
+    }
     genBtn.disabled = true;
     statusMsg.textContent = "Generating summary…";
     outputWrap.style.display = "none";
@@ -1761,7 +1846,7 @@ function openAddTestScore() {
   row.appendChild(button("Save", "btn btn-primary", () => {
     const score = scoreInput.value;
     if (score === "" || isNaN(Number(score)) || Number(score) < 0 || Number(score) > 20) { alert("Enter a score between 0 and 20."); return; }
-    const dateKey = isoDateOf(scoreDate.value);
+    const dateKey = window.RewardsLogic.dayKeyOf(scoreDate.value);
     addTestScore(select.value, dateKey, Number(score));
     closeModal();
   }));
@@ -1782,7 +1867,7 @@ function renderClassPicker() {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "class-tab" + (c.id === activeClassId() ? " active" : "");
-    btn.innerHTML = `<span class="class-tab-label">${c.label}</span>`;
+    btn.innerHTML = `<span class="class-tab-label">${esc(c.label)}</span>`;
     btn.addEventListener("click", () => switchClass(c.id));
     wrap.appendChild(btn);
   });
@@ -1808,7 +1893,7 @@ function renderRoster() {
   if (!grid) return;
   grid.innerHTML = "";
   const students = studentsForActiveClass();
-  const todayBag = state.dayScores[state.currentDateKey] || {};
+  const todayBag = window.RewardsLogic.pointsOnDay(state.dayScores, state.currentDateKey);
   if (students.length === 0) {
     grid.innerHTML = `<p class="empty">No students in this class yet.</p>`;
     return;
@@ -1834,10 +1919,10 @@ function renderRoster() {
     card.setAttribute("aria-pressed", isSelected ? "true" : "false");
     card.dataset.studentId = s.id;
     card.innerHTML = `
-      <span class="card-view-btn" data-role="view-btn" title="View ${s.name}'s records">👁</span>
+      <span class="card-view-btn" data-role="view-btn" title="View ${esc(s.name)}'s records">👁</span>
       <div class="avatar-frame${avatarSrc ? " has-ring" : " avatar-frame-empty"}${window.Crowns && (totalPts >= window.Crowns.CROWN_POINTS || window.Crowns.crownFor(s.id)) ? " has-glory" : ""}" data-role="avatar-frame" style="--ring:${ringPct}" title="${avatarSrc ? "Change avatar" : "Choose an avatar"}">
         ${avatarSrc
-          ? `<img class="avatar" src="${avatarSrc}" alt="${s.name} avatar" loading="lazy" />`
+          ? `<img class="avatar" src="${avatarSrc}" alt="${esc(s.name)} avatar" loading="lazy" />`
           : `<span class="avatar avatar-placeholder">🎭<br><small>Pick avatar</small></span>`}
         ${isSad ? `<span class="sad-pin" aria-label="marked sad">☹</span>` : ``}
         ${window.Crowns ? window.Crowns.badgeHtml(s.id) : ``}
@@ -1846,7 +1931,7 @@ function renderRoster() {
         ${avatarSrc ? `<span class="level-badge" title="Level ${level}: ${100 - ringPct} points to level ${level + 1}" aria-label="Level ${level}">Lv ${level}</span>` : ``}
         ${streakHere >= 3 ? `<span class="streak-flame" aria-label="${streakHere} in a row">🔥${streakHere}</span>` : ``}
       </div>
-      <span class="name">${s.name}</span>
+      <span class="name">${esc(s.name)}</span>
       <span class="points">
         <span class="day-points" aria-label="points today">${dayPts}</span>
         <span class="day-points-label">today</span>
@@ -1883,7 +1968,7 @@ function renderLeaderboard() {
   if (label) label.textContent = state.leaderboardScope === "all" ? "All-time" : "Today";
   list.innerHTML = "";
   const students = studentsForActiveClass();
-  const todayBag = state.dayScores[state.currentDateKey] || {};
+  const todayBag = window.RewardsLogic.pointsOnDay(state.dayScores, state.currentDateKey);
   const ranked = students
     .map(s => {
       const pts = state.leaderboardScope === "all"
@@ -1903,7 +1988,7 @@ function renderLeaderboard() {
     const li = document.createElement("li");
     li.innerHTML = `
       <span class="rank">#${i + 1}</span>
-      <span class="who">${r.s.name}</span>
+      <span class="who">${esc(r.s.name)}</span>
       <span class="score">${r.pts} pts</span>
     `;
     list.appendChild(li);
@@ -1956,7 +2041,7 @@ function renderTestScores() {
   if (testView.openStudentId && !ids.has(testView.openStudentId)) testView.openStudentId = null;
 
   if (!byStudent.size) {
-    list.innerHTML = `<li class="empty">No test scores recorded for ${cls ? cls.label : "this class"} yet.</li>`;
+    list.innerHTML = `<li class="empty">No test scores recorded for ${esc(cls ? cls.label : "this class")} yet.</li>`;
     return;
   }
 
@@ -1973,7 +2058,7 @@ function renderTestScores() {
       <div class="test-reveal-head">
         ${src ? `<img class="test-reveal-avatar" src="${src}" alt="" />` : ``}
         <div>
-          <div class="test-reveal-name">${student ? student.name : sid}</div>
+          <div class="test-reveal-name">${esc(student ? student.name : sid)}</div>
           <div class="test-reveal-sub">${mine.length} test${mine.length === 1 ? "" : "s"} · average ${testAvg(mine)}%</div>
         </div>
       </div>
@@ -2006,8 +2091,8 @@ function renderTestScores() {
     const li = document.createElement("li");
     li.className = "test-student-row";
     li.innerHTML = `
-      <button type="button" class="test-student-btn" aria-label="Show ${student.name}'s test scores">
-        <span class="who">${student.name}</span>
+      <button type="button" class="test-student-btn" aria-label="Show ${esc(student.name)}'s test scores">
+        <span class="who">${esc(student.name)}</span>
         <span class="test-score-detail">Latest ${testLine(latest)} · ${formatDayKeyShort(latest.date)}</span>
         <span class="test-avg">avg ${testAvg(mine)}%</span>
         <span class="test-count">${mine.length}</span>
@@ -2064,7 +2149,7 @@ function calendarCursorInit() {
   let latest = null;
   for (const k of Object.keys(state.dayScores)) {
     if (state.dayScores[k] && Object.keys(state.dayScores[k]).length) {
-      if (!latest || k > latest) latest = k;
+      if (!latest || window.RewardsLogic.compareDays(k, latest) > 0) latest = k;
     }
   }
   if (latest) {
@@ -2101,7 +2186,7 @@ function renderCalendarGrid(grid, monthDate, dayDetail, refresh) {
     cell.className = "cal-cell";
     const key = `${year}-${month + 1}-${day}`;
     const isToday = key === state.currentDateKey;
-    const dayBag = state.dayScores[key] || {};
+    const dayBag = window.RewardsLogic.pointsOnDay(state.dayScores, key);
     const total = sumPts(dayBag);
     cell.classList.add(total > 0 ? "has-data" : "cal-empty");
     if (isToday) cell.classList.add("cal-today");
@@ -2155,7 +2240,7 @@ function renderDayDetail(container, key, dayBag, students) {
   const ol = el("ol", "cal-day-list");
   ranked.forEach((r, i) => {
     const li = el("li");
-    li.innerHTML = `<span class="rank">#${i + 1}</span><span class="who">${r.s.name}</span><span class="score">${r.pts} pts</span>`;
+    li.innerHTML = `<span class="rank">#${i + 1}</span><span class="who">${esc(r.s.name)}</span><span class="score">${r.pts} pts</span>`;
     ol.appendChild(li);
   });
   container.appendChild(ol);
@@ -2193,7 +2278,7 @@ const DEFAULT_GOAL_CFG = Object.assign({},
 /* Points the class has earned TODAY (this is what the goal bar and the
    5-point dances count). */
 function classTotalPoints() {
-  return sumPts(state.dayScores[todayKey()]);
+  return sumPts(window.RewardsLogic.pointsOnDay(state.dayScores, todayKey()));
 }
 function loadGoal() {
   let g = {};
@@ -2373,7 +2458,7 @@ function classDance(kind) {
         ${src ? `<img src="${src}" alt="" />` : `<span class="dancer-ph">🎭</span>`}
         ${pet ? `<img class="dancer-pet" src="${petImg(pet.slug)}" alt="" />` : ""}
         ${window.OrbVault ? window.OrbVault.dancerBadgeHtml(st.id) : ""}
-        <span class="dancer-name">${st.name}</span></div>`;
+        <span class="dancer-name">${esc(st.name)}</span></div>`;
     }).join("") + `</div>`;
   document.body.appendChild(stage);
   const ms = full ? 9000 : 3200;
@@ -2395,7 +2480,7 @@ function renderGoalMeter() {
   const roundWord = g.roundIndex === 0 ? "first goal" : `goal ${g.roundIndex + 1}`;
   host.innerHTML = `
     <div class="goal-top">
-      <div class="goal-title">🎯 ${cls ? cls.label : "Class"} · ${roundWord}: <strong>${g.reward}</strong></div>
+      <div class="goal-title">🎯 ${esc(cls ? cls.label : "Class")} · ${roundWord}: <strong>${esc(g.reward)}</strong></div>
       <button type="button" class="goal-edit" aria-label="Edit class goal">⚙</button>
     </div>
     <div class="goal-track" role="progressbar" aria-valuemin="0" aria-valuemax="${g.target}" aria-valuenow="${Math.min(pr.earned, g.target)}" aria-label="Class goal progress">
@@ -2404,7 +2489,7 @@ function renderGoalMeter() {
       <div class="goal-text">${Math.min(pr.earned, g.target)} / ${g.target}</div>
     </div>
     <div class="goal-sub">${pr.done
-      ? `<button type="button" class="btn btn-primary goal-claim">🎉 Goal reached! Celebrate ${g.reward}</button>`
+      ? `<button type="button" class="btn btn-primary goal-claim">🎉 Goal reached! Celebrate ${esc(g.reward)}</button>`
       : `${left} more point${left === 1 ? "" : "s"} to ${g.target}${g.roundsWon ? ` · ${g.roundsWon} dance break${g.roundsWon === 1 ? "" : "s"} won today` : ""}`}</div>
     <div class="goal-ladder-note">${g.roundIndex === 0
       ? `First dance break at ${g.config.firstTarget} points · after the reset every goal is ${g.config.nextTarget} points`
@@ -2422,7 +2507,7 @@ function renderGoalMeter() {
     if (ownerList[i]) {
       const [sid, slug] = ownerList[i];
       const who = allStudentsRaw().find(x => x.id === sid);
-      slots.push(`<span class="pet-slot filled" title="${who ? who.name : ""} · ${PETS.find(p => p.slug === slug).name}"><img src="${petImg(slug)}" alt="" /></span>`);
+      slots.push(`<span class="pet-slot filled" title="${esc(who ? who.name : "")} · ${PETS.find(p => p.slug === slug).name}"><img src="${petImg(slug)}" alt="" /></span>`);
     } else slots.push(`<span class="pet-slot" aria-hidden="true">?</span>`);
   }
   const eligibleNow = studentsForActiveClass().filter(x => canClaimPet(x.id));
@@ -2455,8 +2540,8 @@ function completeGoal() {
   if (!pr.done) return;
   const back = el("div", "modal-backdrop goal-celebrate");
   const modal = el("div", "modal goal-modal");
-  modal.innerHTML = `<div class="goal-big">${(g.reward.match(/^\S+/) || ["🎉"])[0]}</div>
-    <h2>${g.reward.replace(/^\S+\s*/, "") || "Reward"}!</h2>
+  modal.innerHTML = `<div class="goal-big">${esc((g.reward.match(/^\S+/) || ["🎉"])[0])}</div>
+    <h2>${esc(g.reward.replace(/^\S+\s*/, "") || "Reward")}!</h2>
     <p class="help">The whole class did it together — ${g.target} points! Enjoy the break. Then the bar resets to 0 and the next goal is <strong>${g.config.nextTarget}</strong> points.</p>`;
   const row = el("div", "row");
   row.appendChild(button("🎉 Done — start the next goal", "btn btn-primary", () => {
@@ -2647,6 +2732,9 @@ function loadClassData() {
 
   try { state.dayScores = JSON.parse(localStorage.getItem(classKey("days")) || "{}"); } catch { state.dayScores = {}; }
   try { state.sad       = JSON.parse(localStorage.getItem(classKey("sad"))   || "{}"); } catch { state.sad       = {}; }
+  // Sad faces only last for the day they were given.
+  const sadDay = localStorage.getItem(classKey("currentDate"));
+  if (sadDay && sadDay !== fresh) state.sad = {};
   try { state.entries   = JSON.parse(localStorage.getItem(classKey("entries")) || "{}"); } catch { state.entries = {}; }
   try { state.tests     = JSON.parse(localStorage.getItem(classKey("tests"))   || "{}"); } catch { state.tests   = {}; }
 
@@ -2711,6 +2799,28 @@ window.RewardsCore = {
 loadState();
 wireTopBar();
 render();
+
+/* ---------- Data changed underneath us ----------
+   Cloud sync merged something in, or another tab of this browser saved. Our
+   in-memory copy is stale: reload it, or the next tap would save over it. */
+let classListChanged = false;
+function onDataChanged(keys) {
+  if (keys.includes("rewards.myClasses.v1")) classListChanged = true;
+  applyTheme(currentTheme());
+  loadClassData();
+  render();
+  reloadIfClassListChanged();
+}
+// The class list is read once at start-up, so it needs a real reload; wait
+// until no dialog or celebration is open.
+function reloadIfClassListChanged() {
+  if (classListChanged && !document.querySelector(".modal-backdrop, .dance-stage, #teacher-welcome")) location.reload();
+}
+setInterval(reloadIfClassListChanged, 3000);
+window.addEventListener("rewards:data-changed", e => onDataChanged(e.detail.keys));
+window.addEventListener("storage", e => {
+  if (e.key && window.RewardsMerge.isSyncable(e.key)) onDataChanged([e.key]);
+});
 
 /* ---------- New-day refresh ----------
    If the app is left open overnight (very common on a classroom tablet), the

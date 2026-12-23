@@ -260,6 +260,52 @@ async function main() {
     })()`);
     ok("random orb pick succeeds on 12 consecutive reveals", pickStability === 12, pickStability);
 
+    console.log("\nHelp + guided tour");
+    const click = (label) => `Array.from(document.querySelectorAll('.tour .btn')).find(b => b.textContent === '${label}' && !b.hidden).click()`;
+    const help = await evaluate(`(() => {
+      const autoOpened = !!document.querySelector('.tour');
+      document.getElementById('help-btn').click();
+      const sections = document.querySelectorAll('.help-section').length;
+      document.querySelector('.help-modal .btn-primary').click();
+      return { autoOpened, sections, touring: !!document.querySelector('.tour'), modal: !!document.querySelector('.help-modal') };
+    })()`);
+    ok("tour does not open by itself for an existing teacher", help.autoOpened === false, help);
+    ok("Help lists the buttons and starts the tour", help.sections >= 8 && help.touring && !help.modal, help);
+    await evaluate(click("Skip"));
+
+    // A brand-new teacher: own classroom, no students.
+    const reload = async () => {
+      await evaluate("window.__old = true; location.reload()");
+      await waitFor(() => evaluate("!window.__old && document.readyState === 'complete' && !!window.RewardsTour"));
+    };
+    await evaluate(`localStorage.clear(); localStorage.setItem('rewards.profile.v1',
+      JSON.stringify({ mode: 'own', code: 'class-test-test-test' }))`);
+    await reload();
+    ok("tour opens by itself for a new teacher", await evaluate("!!document.querySelector('.tour')"));
+    const walk = await evaluate(`(() => {
+      const total = Number(document.querySelector('.tour-count').textContent.split(' of ')[1]);
+      const lost = [];
+      ${click("Show me")};
+      for (let i = 2; i < total; i++) {
+        const b = document.querySelector('.tour-box').getBoundingClientRect();
+        if (document.querySelector('.tour-centered') || b.top < 0 || b.bottom > innerHeight || b.left < 0 || b.right > innerWidth)
+          lost.push(document.getElementById('tour-title').textContent);
+        ${click("Next")};
+      }
+      ${click("Add a student")};
+      return { total, lost, open: !!document.querySelector('.tour'), adding: /Add a student/.test((document.querySelector('.modal h2') || {}).textContent),
+        sample: !!document.querySelector('.tour-sample'), roster: localStorage.getItem('rewards.roster.custom.v1') };
+    })()`);
+    ok("every tour step finds its button and stays on screen", walk.lost.length === 0, walk);
+    ok("tour ends at Add a student, sample card gone and never saved", !walk.open && walk.adding && !walk.sample && !walk.roster, walk);
+    await reload();
+    ok("tour does not come back after it is finished", await evaluate("!document.querySelector('.tour')"));
+    await evaluate("localStorage.removeItem('rewards.tourSeen.v1')");
+    await reload();
+    await evaluate(click("Skip"));
+    await reload();
+    ok("tour does not come back after Skip", await evaluate("!document.querySelector('.tour')"));
+
     console.log(`\n${passed} passed, ${failed} failed\n`);
   } finally {
     if (ws) { try { ws.close(); } catch {} }

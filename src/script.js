@@ -2722,7 +2722,7 @@ function refreshIfNewDay() {
   const now = todayKey();
   if (now === lastSeenDay) return;
   // Don't yank the screen away while a dialog (pet picker, celebration...) is open.
-  if (document.querySelector(".modal-backdrop, .dance-stage")) return;
+  if (document.querySelector(".modal-backdrop, .dance-stage, .tour")) return;
   lastSeenDay = now;
   state.selectedId = null;
   loadClassData();      // re-pins today and clears yesterday's sad faces

@@ -12,6 +12,7 @@ src/
 ├── script.js          ← main app: state, storage, rendering, goal meter, pets, dance
 ├── orbs.js            ← Rare Orb Vault: collection, trading, 7s unlock reveal
 ├── reactions.js       ← sounds, reaction videos, per-student signature jiggle
+├── tour.js            ← ❓ Help: guided tour + "what does each button do" list
 ├── sync.js            ← optional additive cloud sync (switch-off-able in config.js)
 ├── students.js        ← default roster. Edit this to add students.
 ├── avatars.js         ← selectable avatar gallery

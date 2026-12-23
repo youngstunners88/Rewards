@@ -150,5 +150,33 @@ test("higher destination point values are never lowered", () => {
   eq(j(s, P + TO + ".days")["2026-11-20"].leo, 9);
 });
 
+const DAYS = P + TO + ".days", CROWNS = P + "crownClaims.v1";
+test("Jayden: only the 850 fake points and the test crown are removed", () => {
+  const s = new Store({
+    [DAYS]: JSON.stringify({ "2026-12-18": { jayden: 21 }, "2026-12-21": { jayden: 862, sunny: 1 }, "2026-12-23": { jayden: 14 } }),
+    [CROWNS]: JSON.stringify({ jayden: "royal-gold@1797832519632", rio: "sunburst@5" }),
+  });
+  M.apply(s); M.apply(s);                          // running twice changes nothing more
+  deep(j(s, DAYS), { "2026-12-18": { jayden: 21 }, "2026-12-21": { jayden: 12, sunny: 1 }, "2026-12-23": { jayden: 14 } });
+  deep(j(s, CROWNS), { rio: "sunburst@5" });
+});
+test("Jayden: that day never drops below the check-in on record", () => {
+  const s = new Store({
+    [DAYS]: JSON.stringify({ "2026-12-21": { jayden: 850 } }),
+    [P + TO + ".entries"]: JSON.stringify({ "2026-12-21": { jayden: { points: 5 } } }),
+  });
+  M.apply(s);
+  eq(j(s, DAYS)["2026-12-21"].jayden, 5);
+});
+test("Jayden: a real day under 850 and a crown chosen later are kept", () => {
+  const s = new Store({
+    [DAYS]: JSON.stringify({ "2026-12-21": { jayden: 12 } }),
+    [CROWNS]: JSON.stringify({ jayden: "sunburst@1797999999999" }),
+  });
+  M.apply(s);
+  eq(j(s, DAYS)["2026-12-21"].jayden, 12);
+  eq(j(s, CROWNS).jayden, "sunburst@1797999999999");
+});
+
 console.log(`\n${passed} passed, ${failed} failed\n`);
 if (failed) process.exit(1);

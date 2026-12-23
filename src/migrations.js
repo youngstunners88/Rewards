@@ -219,15 +219,64 @@
     moveRosterEntry(store, sid, to);
   }
 
+  /* ---------- One-off repairs of points nobody earned ----------
+     On 2026-12-21 a developer test of the crown animation ran against the live
+     cloud copy. It wrote 850 fake points for Jayden (plus a crown claimed 16
+     seconds before that fix was committed), and sync spread them to every
+     device. Class started minutes later, so real points may sit on top of the
+     fake ones: subtract exactly the fake amount instead of zeroing the day, and
+     never go below what that day's check-in and tests prove was earned.
+
+     A corrected value is below `amount`, so running this again changes nothing.
+     sync.js also runs it on every cloud copy, so an old device can't bring the
+     points back. */
+  const FAKE_POINTS = [
+    { studentId: "jayden", classId: "top-stars-4b-a", day: "2026-12-21", amount: 850,
+      crown: "royal-gold@1797832519632" },
+  ];
+  function removeFakePoints(store, fix) {
+    const key = classKey(fix.classId, "days");
+    const days = asObject(read(store, key));
+    const bag = asObject(days[fix.day]);
+    const value = Number(bag[fix.studentId]) || 0;
+    if (value >= fix.amount) {
+      const entry = asObject(asObject(read(store, classKey(fix.classId, "entries")))[fix.day])[fix.studentId];
+      const tests = asArray(asObject(read(store, classKey(fix.classId, "tests")))[fix.studentId]);
+      const proven = (Number(asObject(entry).points) || 0) +
+        tests.filter(t => t && t.date === fix.day).reduce((n, t) => n + (Number(t.points) || 0), 0);
+      bag[fix.studentId] = Math.max(value - fix.amount, proven);
+      write(store, key, days);
+    }
+    const crowns = asObject(read(store, PREFIX + "crownClaims.v1"));
+    if (fix.crown && crowns[fix.studentId] === fix.crown) {
+      delete crowns[fix.studentId];
+      write(store, PREFIX + "crownClaims.v1", crowns);
+    }
+  }
+
+  /* Same repairs on a plain { key: string } snapshot (used by sync.js). */
+  function applyToSnapshot(snapshot) {
+    const copy = Object.assign({}, snapshot);
+    apply({
+      getItem: k => (k in copy ? copy[k] : null),
+      setItem: (k, v) => { copy[k] = String(v); },
+    });
+    return copy;
+  }
+
   function apply(store) {
     if (!store || typeof store.getItem !== "function") return;
+    for (const fix of FAKE_POINTS) {
+      try { removeFakePoints(store, fix); }
+      catch (err) { console.warn("[rewards-migrations] failed", fix, err); }
+    }
     for (const move of MOVES) {
       try { moveStudentData(store, move); }
       catch (err) { console.warn("[rewards-migrations] failed", move, err); }
     }
   }
 
-  const api = { MOVES, apply, moveStudentData, replay };
+  const api = { MOVES, FAKE_POINTS, apply, applyToSnapshot, moveStudentData, replay };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   if (root) root.RewardsMigrations = api;
   if (typeof window !== "undefined" && window.localStorage) {

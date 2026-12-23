@@ -223,7 +223,32 @@
     return { owners, bySlug, unclaimed, left: unclaimed.length };
   }
 
+  /* ---------- Day keys ----------
+     Days are stored as "2026-1-5". Test scores used to be saved under
+     "2026-01-05", so on most dates their points went into a second bucket that
+     "today" and the calendar never showed. New scores use the normal key; old
+     buckets are read together with it rather than rewritten, because an old
+     device re-uploading one would then make the points count twice. */
+  function dayParts(key) { return String(key).split("-").map(Number); }
+  function dayKeyOf(d) { return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; }
+  function compareDays(a, b) {
+    const x = dayParts(a), y = dayParts(b);
+    return x[0] - y[0] || x[1] - y[1] || x[2] - y[2];
+  }
+  /* { studentId: points } for one calendar day, whichever way it was written. */
+  function pointsOnDay(dayScores, key) {
+    const out = {};
+    for (const [k, bag] of Object.entries(dayScores || {})) {
+      if (compareDays(k, key) !== 0) continue;
+      for (const [id, v] of Object.entries(bag || {})) if (typeof v === "number") out[id] = (out[id] || 0) + v;
+    }
+    return out;
+  }
+
   window.RewardsLogic = {
+    dayKeyOf,
+    compareDays,
+    pointsOnDay,
     entryTierForDiff,
     entryTierLabel,
     hashString,

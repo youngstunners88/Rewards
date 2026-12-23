@@ -28,6 +28,9 @@ A fun, colorful web app that helps teachers track student rewards, behavior, and
   way (`src/logic.js` + `src/reactions.js`). Visual effects attach AFTER `render()`.
 - **Arrival check-in:** 5+ min early→5, 4 min→3, 3–1 min→2, on time→2, late→1,
   rounded to whole minutes (see `entryTierForDiff` in `src/logic.js`).
+- **Teacher accounts (optional):** sign in with Google, Microsoft/Outlook, Yahoo or
+  GitHub (`src/auth.js`, Supabase). Off until `config.js → accounts` is filled in.
+  Without an account a teacher uses a private classroom code (`src/teacher.js`).
 - All data persists in `localStorage` (survives refresh) — including inside the Electron
   desktop app, which just runs the same static site in its own Chromium window.
 
@@ -37,8 +40,9 @@ A fun, colorful web app that helps teachers track student rewards, behavior, and
 - **Config:** `src/config.js` — school classes, sync endpoint/on-off, goal targets,
   point thresholds. Start here when adapting a fork.
 - **Rules:** `src/logic.js` — pure, DOM-free functions, unit-tested in `tests/`
-- **Storage:** Browser `localStorage` (no database; optional additive cloud sync in
-  `src/sync.js`, switch-off-able via config)
+- **Storage:** Browser `localStorage` first; optional cloud copy via `src/sync.js`
+  (pull → repair → merge → push) with the merge rules in `src/merge.js`
+- **Accounts database:** `supabase/migrations/` — one row per teacher, row level security
 - **Audio:** Real `.mp3` files (`src/assets/sounds/`) — synthesized chimes + ElevenLabs voice
   lines — with Web Audio oscillator beeps kept only as a last-resort fallback
 - **Reactions:** `src/reactions.js` (`window.Reactions.playReward/playDiscipline/playJiggle`), backed by
@@ -86,13 +90,18 @@ A fun, colorful web app that helps teachers track student rewards, behavior, and
 - **No build step for the web app itself.** Files run as-is in the browser. Vercel/GitHub Pages serve them straight. (The Electron *wrapper* has its own build/package step, but never transpiles `src/`.)
 - **No external CDNs for runtime.** All assets are local so it works offline once loaded.
 - **Sad Face never persists across classes.** It's a visual warning for the current lesson only, and stays gentle/kid-friendly — never harsh or scary.
-- **localStorage only.** No cookies, no server, no tracking, no cloud sync.
+- **localStorage first.** The app must work offline and without an account. No cookies,
+  no tracking. The cloud is only a synced copy, and a teacher can only reach their own.
+- **Never test against the live classroom.** Local and automated browsers don't sync the
+  shared classroom (`isTestCopy` in `src/sync.js`); a test once gave a student 850 fake points.
+- **Script order matters:** `migrations.js` must load before `sync.js`.
+- **Escape names.** Anything a person typed goes through `esc()` before `innerHTML`.
 - **Avatar claims are global, not per-class** — that's what makes "unavailable in every class" work without a backend.
 - **Be loud and colorful.** This app is for kids. Plain CSS, no design systems to learn.
 - **School-specific data lives in `src/config.js` / `src/students.js`**, not buried in
   logic. Keep new thresholds configurable so forks don't need code edits.
 - **Bump the `?v=N` cache-bust on every local script/style in `index.html`** when any
-  of them changes (currently `v=41`).
+  of them changes (currently `v=42`).
 
 ## How to run locally
 

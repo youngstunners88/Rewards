@@ -1,6 +1,6 @@
 # ADR 0002: localStorage, no backend
 
-**Status:** Accepted
+**Status:** Superseded in part by [0004](0004-optional-teacher-accounts.md)
 
 **Date:** 2026-07-07
 

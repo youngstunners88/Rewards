@@ -7,11 +7,17 @@ and mysterious rare orbs. All progress saves to the browser (localStorage),
 so a refresh doesn't wipe the class.
 
 Free and open source (MIT) — built to be adapted by any teacher, any school.
-No frameworks, no build step, no accounts, no tracking.
+No frameworks, no build step, no tracking. Accounts are optional.
 
 ## What's new
 
-- **Many teachers, one site (no accounts).** A first-time visitor sees a welcome
+- **Teacher accounts (optional).** Sign in with Google, Microsoft/Outlook, Yahoo or
+  GitHub and open your classes on any device. Each teacher's data is private to
+  them. Needs a one-time setup: `docs/guides/teacher-accounts.md`.
+- **Fix points.** 👁 on a student → *✏ Fix points* shows every day's points and lets
+  you correct a wrong one. Corrections now survive cloud sync.
+
+- **Many teachers, one site.** A first-time visitor sees a welcome
   screen: *Start my classroom* creates a private random classroom code (empty
   roster, their own classes), or *Join with a code* opens the same classroom on a
   second device. Each code is its own private cloud group, so teachers never see
@@ -73,8 +79,9 @@ no file edits needed day to day.
 ## Tests
 
 ```bash
-npm test                          # pure rules + class-move migrations (49 assertions)
+npm test                          # pure rules, class moves, merge rules
 node tests/browser-smoke.js       # real browser smoke test, needs chromium
+npm run test:accounts             # accounts + sync against a mock server, needs playwright
 ```
 
 ## Adding students

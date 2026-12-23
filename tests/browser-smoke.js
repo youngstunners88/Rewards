@@ -260,6 +260,25 @@ async function main() {
     })()`);
     ok("random orb pick succeeds on 12 consecutive reveals", pickStability === 12, pickStability);
 
+    console.log("\nDaily reset / removal / test scores");
+    ok("yesterday's sad face is gone, today's stays", await evaluate(`(() => {
+      const save = d => { localStorage.setItem(classKey("sad"), '{"leah":true}'); localStorage.setItem(classKey("currentDate"), d); loadClassData(); return !!state.sad.leah; };
+      const r = [save("2020-1-1"), save(todayKey())]; state.sad = {}; saveSad();
+      return r[0] === false && r[1] === true;
+    })()`));
+    ok("a test score dated the 5th of January lands on that calendar day", await evaluate(`(() => {
+      const key = window.RewardsLogic.dayKeyOf(new Date(2027, 0, 5));
+      addTestScore("leah", key, 20);
+      return key === "2027-1-5" && window.RewardsLogic.pointsOnDay(state.dayScores, "2027-1-5").leah === 20;
+    })()`));
+    ok("removing a student frees their crown and pet", await evaluate(`(() => {
+      window.confirm = () => true;
+      localStorage.setItem("rewards.crownClaims.v1", '{"elio":"sunburst@5"}');
+      localStorage.setItem(classKey("pets"), '{"elio":"star-fox@5"}');
+      removeStudent("elio");
+      return !window.Crowns.resolve(activeClassId()).takenSlugs.has("sunburst") && !resolvePets(activeClassId()).takenSlugs.has("star-fox");
+    })()`));
+
     console.log(`\n${passed} passed, ${failed} failed\n`);
   } finally {
     if (ws) { try { ws.close(); } catch {} }

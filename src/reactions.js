@@ -218,10 +218,11 @@
     banner.innerHTML = `
       <div class="milestone-banner-inner">
         <span class="milestone-emoji">🏆</span>
-        <span class="milestone-text">${name} hit ${milestone} points!</span>
+        <span class="milestone-text"></span>
         <span class="milestone-sub">🎉 Congratulations! 🎉</span>
       </div>
     `;
+    banner.querySelector(".milestone-text").textContent = `${name} hit ${milestone} points!`;
     document.body.appendChild(banner);
     spawnConfetti(banner, 28);
 

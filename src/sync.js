@@ -1,243 +1,154 @@
-/* ---------------------------------------------------------------------------
-   Cloud sync for the Rewards app.
-
-   Goal: keep localStorage (all keys starting with "rewards.") in sync across
-   every device/browser this app is opened on, WITHOUT ever discarding data
-   that's already sitting on a device. Every merge is additive/non-destructive:
-     - a key that only exists on one side is always kept
-     - nested numeric leaves (points, sad marks, check-ins) take the MAX of
-       both sides, so a count already recorded locally can never be lowered
-       or erased by a sync
-     - arrays of records (tests, lesson logs, custom roster entries) are
-       unioned by their id/createdAt/ts, never truncated
-     - plain scalar values (active class, current date, etc.) just keep
-       whatever is on this device unless this device has none yet
-
-   Implementation note: this deliberately does NOT monkey-patch
-   localStorage.setItem (that's unreliable — some browsers treat Storage
-   prototype methods as non-writable on the instance, so the override
-   silently no-ops). Instead it polls localStorage every few seconds and
-   pushes only when the snapshot actually changed. This file only talks to
-   raw localStorage keys under the "rewards." prefix — it has zero knowledge
-   of script.js internals, so it can't corrupt app state, and if the network
-   call fails for any reason the app keeps working fully offline exactly as
-   before.
---------------------------------------------------------------------------- */
+/* sync.js — keeps localStorage in step with the cloud copy.
+ *
+ * Every sync is the same cycle: pull the cloud copy, repair it (migrations.js),
+ * merge it with this device (merge.js), save the result here, then push it if
+ * the cloud needs it. Nothing is ever pushed without pulling first, so a stale
+ * or empty device cannot wipe the cloud. If the network fails, the app simply
+ * carries on offline and tries again later.
+ *
+ * There are two places data can live, with the same cycle for both:
+ *   - account:  a signed-in teacher's own row (auth.js). Writes carry a
+ *               revision, so the server refuses one based on an old copy.
+ *   - code:     the classroom-code service from config.js.
+ *
+ * After a merge changes something, a "rewards:data-changed" event tells
+ * script.js to redraw. The page is not reloaded under the teacher.
+ */
 (function () {
-  const LS_PREFIX = "rewards.";
-  // Schools can point sync at their own service (or switch it off entirely)
-  // in config.js. Defaults keep the original single-tenant deployment working.
+  const M = window.RewardsMerge;
   const CFG = (window.REWARDS_CONFIG && window.REWARDS_CONFIG.sync) || {};
-  const SYNC_ENDPOINT = CFG.endpoint || "https://lyra-70fe0d09.base44.app/functions/rewardsCloudSync";
-  // Unguessable fixed id — every device in one school just needs to agree on
-  // the same group id to share the same cloud snapshot.
-  const GROUP_ID = CFG.groupId || "chris-rewards-9f2a1c7e-sync-v1";
-  const RELOAD_GUARD_KEY = "___rewardsSyncReloadedOnce___";
-  const POLL_MS = 4000;
+  const TEACHER = window.REWARDS_TEACHER || {};
+  const BASE_KEY = "rewards.syncBase.v1";
+  const POLL_MS = 4000, REFRESH_MS = 90000;
 
-  let lastPushedStr = null;
-  // Nothing may push to the cloud until the initial pull+merge (or seed)
-  // has actually finished. This is the fix for the real incident that
-  // wiped the cloud snapshot to "{}": a fresh/empty browser session's
-  // periodic push fired before its first pull ever resolved, so it
-  // pushed emptiness and stomped real data. Now the interval below is a
-  // no-op until this flips to true.
-  let syncReady = false;
+  let status = "off", lastError = "", lastSeen = null, running = null;
 
-  function collectLocalSnapshot() {
-    const data = {};
+  function readJson(key) { try { return JSON.parse(localStorage.getItem(key) || "null"); } catch { return null; } }
+  function collectLocal() {
+    const out = {};
     for (let i = 0; i < localStorage.length; i++) {
-      const key = localStorage.key(i);
-      if (key && key.startsWith(LS_PREFIX) && key !== "rewards.profile.v1") data[key] = localStorage.getItem(key);
+      const k = localStorage.key(i);
+      if (M.isSyncable(k)) out[k] = localStorage.getItem(k);
     }
-    return data;
+    return out;
   }
+  const repair = snap => window.RewardsMigrations ? window.RewardsMigrations.applyToSnapshot(snap) : snap;
 
-  function isPlainObject(v) {
-    return v !== null && typeof v === "object" && !Array.isArray(v);
-  }
-
-  function arrayItemId(item) {
-    if (isPlainObject(item)) {
-      if (item.id !== undefined) return "id:" + item.id;
-      if (item.createdAt !== undefined) return "createdAt:" + item.createdAt;
-      if (item.ts !== undefined) return "ts:" + item.ts;
-    }
-    return "raw:" + JSON.stringify(item);
-  }
-
-  /* Deep, non-destructive merge of two already-JSON-parsed values. */
-  function mergeAny(local, cloud) {
-    if (local === undefined || local === null) return cloud === undefined ? local : cloud;
-    if (cloud === undefined || cloud === null) return local;
-
-    if (Array.isArray(local) && Array.isArray(cloud)) {
-      const seen = new Map();
-      local.forEach((item) => seen.set(arrayItemId(item), item));
-      cloud.forEach((item) => {
-        const key = arrayItemId(item);
-        if (!seen.has(key)) seen.set(key, item);
+  /* ---------- Where the data lives ---------- */
+  function codeStore() {
+    const call = async body => {
+      const resp = await fetch(CFG.endpoint, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(Object.assign({ groupId: CFG.groupId }, body)),
       });
-      return Array.from(seen.values());
+      if (!resp.ok) throw new Error("sync service answered " + resp.status);
+      return resp.json();
+    };
+    return {
+      owner: "code:" + CFG.groupId, mode: "careful",
+      async pull() {
+        const body = await call({ action: "pull" });
+        return { data: body && typeof body.snapshot === "string" ? JSON.parse(body.snapshot) : null };
+      },
+      async push(data) { await call({ action: "push", snapshot: JSON.stringify(data) }); return true; },
+    };
+  }
+  /* A developer's copy or an automated browser must never write to a real
+     classroom: that is exactly how 850 fake points once reached a student. */
+  function isTestCopy() {
+    return navigator.webdriver === true || /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+  }
+  function chooseStore() {
+    if (CFG.enabled === false) return null;
+    if (TEACHER.mode === "account") return window.RewardsAuth ? window.RewardsAuth.store() : null;
+    if (!CFG.endpoint || !CFG.groupId) return null;
+    if (TEACHER.mode === "legacy" && isTestCopy() && !CFG.allowLocalhost) {
+      console.info("[rewards-sync] local/test copy: the shared classroom is not synced from here.");
+      return null;
     }
-
-    if (isPlainObject(local) && isPlainObject(cloud)) {
-      const result = {};
-      const keys = new Set([...Object.keys(local), ...Object.keys(cloud)]);
-      keys.forEach((k) => {
-        const lv = local[k];
-        const cv = cloud[k];
-        if (typeof lv === "number" && typeof cv === "number") {
-          result[k] = Math.max(lv, cv);
-        } else {
-          result[k] = mergeAny(lv, cv);
-        }
-      });
-      return result;
-    }
-
-    // Type mismatch or plain scalar (string/number/bool): prefer local,
-    // falling back to cloud only if local is empty/missing.
-    if (local !== undefined && local !== null && local !== "") return local;
-    return cloud;
+    return codeStore();
   }
 
-  /* Merge two raw localStorage string values for the same key. */
-  function mergeRawValue(localRaw, cloudRaw) {
-    if (localRaw === undefined || localRaw === null) return cloudRaw;
-    if (cloudRaw === undefined || cloudRaw === null) return localRaw;
-    if (localRaw === cloudRaw) return localRaw;
-    try {
-      const localParsed = JSON.parse(localRaw);
-      const cloudParsed = JSON.parse(cloudRaw);
-      return JSON.stringify(mergeAny(localParsed, cloudParsed));
-    } catch {
-      // Not JSON (e.g. plain scalar strings like active class id) — keep
-      // local unless it's empty.
-      return localRaw !== "" ? localRaw : cloudRaw;
-    }
-  }
+  /* ---------- One sync cycle ---------- */
+  async function cycle(store) {
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const pulled = await store.pull();
+      const raw = M.onlySyncable(pulled.data);
+      const cloud = repair(raw);
 
-  function mergeSnapshots(localData, cloudData) {
-    const merged = {};
-    const keys = new Set([...Object.keys(localData), ...Object.keys(cloudData)]);
-    keys.forEach((k) => {
-      merged[k] = mergeRawValue(localData[k], cloudData[k]);
-    });
-    return merged;
-  }
+      // Read local data AFTER the download, so points given meanwhile count.
+      // From here to the end of the writes nothing awaits, so no tap can slip in.
+      const saved = readJson(BASE_KEY);
+      let base = saved && saved.owner === store.owner ? saved.data : null;
+      // Our last push may have landed even though its reply got lost.
+      if (saved && saved.owner === store.owner && saved.pending && M.sameSnapshot(saved.pending, raw)) base = saved.pending;
+      const local = collectLocal();
+      const merged = repair(M.mergeSnapshots(base, local, cloud, store.mode));
 
-  function applyMergedSnapshot(merged) {
-    Object.keys(merged).forEach((k) => {
-      if (localStorage.getItem(k) !== merged[k]) localStorage.setItem(k, merged[k]);
-    });
-  }
-
-  async function pullOnce() {
-    const resp = await fetch(SYNC_ENDPOINT, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "pull", groupId: GROUP_ID }),
-    });
-    if (!resp.ok) throw new Error("pull failed: " + resp.status);
-    const body = await resp.json();
-    return body && typeof body.snapshot === "string" ? JSON.parse(body.snapshot) : null;
-  }
-
-  async function pushSnapshot(snapshotObj) {
-    const str = JSON.stringify(snapshotObj);
-    const resp = await fetch(SYNC_ENDPOINT, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "push", groupId: GROUP_ID, snapshot: str }),
-    });
-    if (!resp.ok) throw new Error("push failed: " + resp.status);
-    lastPushedStr = str;
-  }
-
-  function checkAndPushIfDirty() {
-    if (!syncReady) return;
-    const snap = collectLocalSnapshot();
-    if (Object.keys(snap).length === 0) return; // never push emptiness
-    const str = JSON.stringify(snap);
-    if (str === lastPushedStr) return;
-    pushSnapshot(snap).catch((err) => console.warn("[rewards-sync] push failed", err));
-  }
-
-  async function initialSyncAndMerge() {
-    const localBefore = collectLocalSnapshot();
-    let cloudData = null;
-    try {
-      cloudData = await pullOnce();
-    } catch (err) {
-      console.warn("[rewards-sync] initial pull failed, staying fully offline for now", err);
-      return;
-    }
-
-    if (!cloudData) {
-      // Nothing in the cloud yet — seed it with whatever this device already
-      // has. Local data is completely untouched. If THIS device is also
-      // empty (fresh browser), deliberately do NOT mark sync ready — we'd
-      // rather stay offline-only on this device than risk ever pushing an
-      // empty snapshot over real data that might exist elsewhere.
-      syncReady = Object.keys(localBefore).length > 0;
-      if (Object.keys(localBefore).length) {
-        pushSnapshot(localBefore).catch((err) => console.warn("[rewards-sync] seed push failed", err));
+      const changed = [...new Set([...Object.keys(local), ...Object.keys(merged)])].filter(k => local[k] !== merged[k]);
+      for (const k of changed) {
+        if (merged[k] === undefined) localStorage.removeItem(k);
+        else localStorage.setItem(k, merged[k]);
       }
-      return;
-    }
+      const needsPush = Object.keys(merged).length > 0 && !M.sameSnapshot(merged, raw);
+      localStorage.setItem(BASE_KEY, JSON.stringify({ owner: store.owner, data: cloud, pending: needsPush ? merged : undefined }));
+      if (changed.length) window.dispatchEvent(new CustomEvent("rewards:data-changed", { detail: { keys: changed } }));
 
-    const merged = mergeSnapshots(localBefore, cloudData);
-    const changed = Object.keys(merged).some((k) => localBefore[k] !== merged[k]) ||
-      Object.keys(cloudData).some((k) => !(k in localBefore));
-
-    syncReady = Object.keys(merged).length > 0;
-
-    if (changed) {
-      applyMergedSnapshot(merged);
-      if (syncReady) pushSnapshot(merged).catch((err) => console.warn("[rewards-sync] post-merge push failed", err));
-      // Reload once so the already-rendered UI picks up merged data. Guard
-      // against loops with a one-shot sessionStorage flag.
-      if (!sessionStorage.getItem(RELOAD_GUARD_KEY)) {
-        sessionStorage.setItem(RELOAD_GUARD_KEY, "1");
-        location.reload();
+      if (!needsPush) { lastSeen = merged; return; }
+      if (await store.push(merged, pulled.revision)) {
+        localStorage.setItem(BASE_KEY, JSON.stringify({ owner: store.owner, data: merged }));
+        lastSeen = merged;
+        return;
       }
-    } else {
-      lastPushedStr = JSON.stringify(merged);
-      // Still push in case cloud was stale (e.g. cloud missing a key local has).
-      if (syncReady) pushSnapshot(merged).catch(() => {});
+      // Another device saved first: go round again with its copy.
     }
+    throw new Error("another device kept saving at the same time");
   }
 
-  async function backgroundResync() {
-    // Skip while a modal is open or an input is focused, to avoid yanking
-    // the UI out from under an in-progress edit.
-    if (document.querySelector(".modal-backdrop")) return;
-    const active = document.activeElement;
-    if (active && (active.tagName === "INPUT" || active.tagName === "TEXTAREA" || active.tagName === "SELECT")) return;
-
-    const localBefore = collectLocalSnapshot();
-    let cloudData = null;
-    try {
-      cloudData = await pullOnce();
-    } catch {
-      return;
-    }
-    if (!cloudData) return;
-    const merged = mergeSnapshots(localBefore, cloudData);
-    const changed = Object.keys(merged).some((k) => localBefore[k] !== merged[k]);
-    if (changed) {
-      applyMergedSnapshot(merged);
-      location.reload();
-    }
+  const store = chooseStore();
+  /* One cycle at a time, across tabs too (they share one localStorage). */
+  function syncNow() {
+    if (!store) return Promise.resolve(false);
+    if (running) return running;
+    const locked = navigator.locks
+      ? () => navigator.locks.request("rewards-sync", () => cycle(store))
+      : () => cycle(store);
+    running = locked()
+      .then(() => { status = "ok"; lastError = ""; return true; })
+      .catch(err => {
+        status = "error"; lastError = String((err && err.message) || err);
+        console.warn("[rewards-sync] will retry:", lastError);
+        return false;
+      })
+      .finally(() => { running = null; });
+    return running;
+  }
+  /* Used before signing out: true only when the cloud really has everything. */
+  async function flush() {
+    if (!store) return true;
+    if (running) await running;
+    return syncNow();
   }
 
-  // Fully offline mode: no polling, no fetches. localStorage still works.
-  if (CFG.enabled === false) return;
+  window.RewardsSync = { syncNow, flush, collectLocal, status: () => ({ status, lastError }) };
+  if (!store) return;
+  status = "starting";
 
-  initialSyncAndMerge();
-  setInterval(checkAndPushIfDirty, POLL_MS);
-  window.addEventListener("focus", () => { backgroundResync(); });
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) backgroundResync(); });
-  setInterval(() => { backgroundResync(); }, 90000);
+  const start = () => {
+    syncNow();
+    let nextTry = 0;
+    setInterval(() => {
+      if (M.sameSnapshot(collectLocal(), lastSeen)) return;
+      if (status === "error" && Date.now() < nextTry) return;              // offline: don't hammer
+      nextTry = Date.now() + 20000;
+      syncNow();
+    }, POLL_MS);
+    setInterval(syncNow, REFRESH_MS);
+    window.addEventListener("focus", syncNow);
+    window.addEventListener("online", syncNow);
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) syncNow(); });
+  };
+  // Wait until every script has booted, so the redraw event has a listener.
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
+  else start();
 })();

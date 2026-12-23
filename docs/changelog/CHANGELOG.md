@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.4.0 — teacher accounts, fake points removed, sync that respects corrections
+See [2026-12-23-accounts-and-points-fix.md](2026-12-23-accounts-and-points-fix.md).
+
 ## 0.3.2 — Noise control (one warning, then +15 per click)
 See [2026-11-30-noise-control.md](2026-11-30-noise-control.md).
 - New class-wide 🔊 "Too loud!" button: first click each day is the class's

@@ -1145,3 +1145,20 @@ button, .class-tab, .student-card, .card-view-btn { color: var(--ink); }
 .help-section dl { margin: 0 0 12px; padding: 0 4px; }
 .help-section dt { font-weight: 700; margin-top: 8px; }
 .help-section dd { margin: 0; color: var(--ink-soft); line-height: 1.4; }
+
+/* ---- magical islands (900 points) ---- */
+.island-svg { width: 100%; height: auto; display: block; border-radius: 18px; }
+.island-scene { width: 100%; max-width: 560px; margin: 8px auto; border-radius: 18px; box-shadow: 0 10px 30px rgba(0,0,0,.35), 0 0 30px rgba(255,213,74,.35); overflow: hidden; }
+.island-thumb { width: 100%; border-radius: 14px; overflow: hidden; }
+.isl-float { animation: islFloat 4s ease-in-out infinite; transform-origin: 150px 150px; }
+.isl-clouds { animation: islClouds 14s linear infinite alternate; }
+@keyframes islFloat { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+@keyframes islClouds { from { transform: translateX(-14px); } to { transform: translateX(18px); } }
+.island-card.pickable:hover .isl-float { animation-duration: 1.6s; }
+.island-builds { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin: 8px 0; }
+.island-build { padding: 4px 10px; border-radius: 999px; background: var(--surface-2); font-weight: 700; font-size: .85rem; opacity: .7; }
+.island-build.done { background: color-mix(in srgb, var(--gold) 40%, var(--card)); opacity: 1; }
+.island-built { text-align: center; font-weight: 900; font-size: 1.15rem; padding: 8px; border-radius: 12px; margin: 6px 0; color: #3a2a00; background: linear-gradient(90deg, #ffd54a, #fff3a8, #ffd54a); animation: heroShine 2s linear infinite; background-size: 200% 100%; }
+.card-island { position: absolute; left: -10px; top: 40%; z-index: 6; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-size: 1.25rem;
+  background: var(--card); border: 3px solid #4cd9ff; box-shadow: 0 0 12px rgba(76,217,255,.8), var(--shadow); pointer-events: none; animation: petFloat 2.8s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .isl-float, .isl-clouds, .card-island, .island-built { animation: none !important; } }

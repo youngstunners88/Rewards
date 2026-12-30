@@ -18,6 +18,9 @@ No frameworks, no build step, no accounts, no tracking.
   or change each other's students. Settings → My classroom shows the code and
   lets them add / rename / remove classes. Devices that already had data are
   untouched.
+- **Magical islands (900 points).** Each class has 12 islands. At 900 a student
+  picks ONE (locked to them in that class) and builds on it: a new build every
+  100 points (hut, garden, tower, bridge, castle, sky rainbow).
 - **Rare 800-point crowns.** Each class has 12 crown designs, one student each.
   Crown holders (and anyone at 800+) glow gold and get a hero dance and a spoken
   super-hero announcement.

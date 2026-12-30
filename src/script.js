@@ -894,6 +894,96 @@ setInterval(() => {
   document.querySelectorAll(".avatar-frame.has-glory").forEach(f => window.Crowns.heroDance(f));
 }, 25000);
 
+
+/* ---------- Magical islands (900-point reward; grows every 100 points) ---------- */
+function maybeOfferIsland(studentId, beforeTotal) {
+  const I = window.Islands; if (!I) return;
+  const after = totalScoreFor(studentId);
+  const mine = I.islandFor(studentId);
+  if (!mine && beforeTotal < I.ISLAND_POINTS && after >= I.ISLAND_POINTS) {
+    if (I.resolve(I.classOf(studentId)).left > 0) setTimeout(() => openIslandPicker(studentId, true), 5200);
+    return;
+  }
+  // an owned island gets a new build every STEP points
+  if (mine && I.stageFor(after) > I.stageFor(beforeTotal)) {
+    setTimeout(() => openIslandView(studentId, true), 2600);
+  }
+}
+function openIslandView(studentId, justBuilt) {
+  const I = window.Islands; if (!I) return;
+  const st = allStudentsRaw().find(s => s.id === studentId); if (!st) return;
+  const isl = I.islandFor(studentId); if (!isl) { openIslandPicker(studentId, false); return; }
+  const pts = totalScoreFor(studentId), stage = I.stageFor(pts), next = I.nextStageAt(pts);
+  closeModal();
+  const back = el("div", "modal-backdrop");
+  const modal = el("div", "modal modal-wide island-modal");
+  modal.appendChild(el("h2", null, `🏝 ${st.name}'s ${isl.name}`));
+  const scene = el("div", "island-scene"); scene.innerHTML = I.svg(isl, stage, "island-svg"); modal.appendChild(scene);
+  if (justBuilt && stage > 0) {
+    const b = el("div", "island-built", `🔨 New build unlocked: ${I.BUILDS[stage - 1]}!`); modal.appendChild(b);
+    try { playPetFanfare(); fireConfettiBurst(); } catch (e) {}
+  }
+  modal.appendChild(el("p", "picker-status",
+    next ? `${isl.blurb}. Next build: ${I.BUILDS[stage]} at ${next} points (${Math.max(0, next - pts)} to go).`
+    : `${isl.blurb}. Every build is complete. Legendary island! 🌈`));
+  const list = el("div", "island-builds");
+  I.BUILDS.forEach((b, i) => { list.appendChild(el("span", "island-build" + (i < stage ? " done" : ""), (i < stage ? "✓ " : "🔒 ") + b)); });
+  modal.appendChild(list);
+  const row = el("div", "row"); row.appendChild(button("Close", "btn btn-primary", closeModal)); modal.appendChild(row);
+  back.appendChild(modal); back.addEventListener("click", (e) => { if (e.target === back) closeModal(); });
+  document.body.appendChild(back);
+}
+function celebrateIsland(studentId, isl) {
+  const st = allStudentsRaw().find(s => s.id === studentId); const name = st ? st.name : "Student";
+  const back = el("div", "modal-backdrop pet-celebrate hero-celebrate");
+  const modal = el("div", "modal pet-modal island-modal");
+  modal.innerHTML = `<div class="pet-rays"></div><div class="hero-banner">🏝 ISLAND CLAIMED 🏝</div><div class="island-scene">${window.Islands.svg(isl, 0, "island-svg")}</div><h2></h2><p class="help">${isl.blurb}. Nobody else in this class can have it. Keep earning points to build on it!</p>`;
+  modal.querySelector("h2").textContent = `${name} owns ${isl.name}!`;
+  const row = el("div", "row"); row.appendChild(button("Let's build!", "btn btn-primary", () => { try { speechSynthesis.cancel(); } catch (e) {} closeModal(); render(); }));
+  modal.appendChild(row); back.appendChild(modal); document.body.appendChild(back);
+  try { playPetFanfare(); } catch (e) {}
+  try { if ("speechSynthesis" in window) { setTimeout(() => { const u = new SpeechSynthesisUtterance(`${name} has claimed ${isl.name}! Time to build!`); u.rate = 0.95; speechSynthesis.cancel(); speechSynthesis.speak(u); }, 900); } } catch (e) {}
+  fireConfettiBurst(); setTimeout(fireConfettiBurst, 800); setTimeout(fireConfettiBurst, 1700);
+}
+function openIslandPicker(studentId, justUnlocked) {
+  const I = window.Islands; if (!I) return;
+  const st = allStudentsRaw().find(s => s.id === studentId); if (!st) return;
+  if (I.islandFor(studentId)) { openIslandView(studentId, false); return; }
+  const cid = I.classOf(studentId), cls = CLASSES.find(c => c.id === cid);
+  const r = I.resolve(cid), pts = totalScoreFor(studentId), eligible = pts >= I.ISLAND_POINTS;
+  closeModal();
+  const back = el("div", "modal-backdrop");
+  const modal = el("div", "modal modal-wide pet-picker");
+  modal.appendChild(el("h2", null, `🏝 Magical islands · ${cls ? cls.label : ""}`));
+  modal.appendChild(el("p", "picker-status" + (eligible && r.left > 0 ? " pet-hurry" : ""),
+    !eligible ? `${st.name} has ${pts} points. Reach ${I.ISLAND_POINTS} (${I.ISLAND_POINTS - pts} to go) to choose a magical island! ${r.left} of ${I.SLOTS} are free in this class.`
+    : r.left <= 0 ? `All ${I.SLOTS} islands in this class are taken.`
+    : `${justUnlocked ? "🎉 900 points! " : ""}Choose where you'll build. ${r.left} of ${I.SLOTS} islands are free, and each belongs to ONE student!`));
+  const grid = el("div", "pet-grid");
+  I.ISLANDS.forEach(isl => {
+    const ownerId = Object.keys(r.owners).find(id => r.owners[id] === isl.slug);
+    const owner = ownerId ? allStudentsRaw().find(s => s.id === ownerId) : null;
+    const canPick = eligible && !ownerId;
+    const card = document.createElement("button"); card.type = "button";
+    card.className = "pet-card island-card" + (ownerId ? " claimed" : "") + (canPick ? " pickable" : "");
+    card.disabled = !canPick;
+    card.setAttribute("aria-label", `${isl.name}. ${ownerId ? "Owned by " + (owner ? owner.name : "a classmate") : canPick ? "choose this island" : "locked until 900 points"}`);
+    card.innerHTML = `<div class="island-thumb">${I.svg(isl, 0, "island-svg")}</div><span class="pet-name">${isl.name}</span><span class="pet-blurb">${isl.blurb}</span>
+      ${ownerId ? `<span class="pet-owner">Taken · ${owner ? owner.name : "a classmate"}</span>` : (!eligible ? `<span class="pet-lock">🔒 ${I.ISLAND_POINTS} pts</span>` : "")}`;
+    card.addEventListener("click", () => {
+      if (!canPick) return;
+      if (!confirm(`Build on ${isl.name}? Only one student in this class can own it and it can't be changed.`)) return;
+      if (I.claim(studentId, isl.slug, totalScoreFor(studentId))) { closeModal(); render(); celebrateIsland(studentId, isl); }
+      else { alert("Oh no, someone just took that island! Choose another."); openIslandPicker(studentId, false); }
+    });
+    grid.appendChild(card);
+  });
+  modal.appendChild(grid);
+  const row = el("div", "row"); row.appendChild(button("Close", "btn btn-settings", closeModal)); modal.appendChild(row);
+  back.appendChild(modal); back.addEventListener("click", (e) => { if (e.target === back) closeModal(); });
+  document.body.appendChild(back);
+}
+
 function crossedMilestone(beforeTotal, afterTotal) {
   if (afterTotal <= beforeTotal) return null;
   const beforeTier = Math.floor(beforeTotal / 100);
@@ -909,6 +999,7 @@ function maybeCelebrateMilestone(studentId, beforeTotal) {
   maybeAnnounceGoal(classBefore);
   maybeOfferPet(studentId, beforeTotal);
   maybeOfferCrown(studentId, beforeTotal);
+  maybeOfferIsland(studentId, beforeTotal);
   if (window.OrbVault) window.OrbVault.maybeOfferOrb(studentId, beforeTotal);
   const milestone = crossedMilestone(beforeTotal, afterTotal);
   if (!milestone) return;
@@ -1261,6 +1352,9 @@ function openStudentDetail(studentId) {
 
   const row = el("div", "row");
   row.appendChild(button(petFor(studentId) ? "🐾 View pet" : "🐾 Pets", "btn btn-settings", () => { closeModal(); openPetPicker(studentId, false); }));
+  if (window.Islands) {
+    row.appendChild(button(window.Islands.islandFor(studentId) ? "🏝 My island" : "🏝 Island", "btn btn-settings", () => { closeModal(); openIslandPicker(studentId, false); }));
+  }
   if (window.Crowns) {
     row.appendChild(button(window.Crowns.crownFor(studentId) ? "👑 View crown" : "👑 Crown", "btn btn-settings", () => { closeModal(); openCrownPicker(studentId, false); }));
   }
@@ -1841,6 +1935,7 @@ function renderRoster() {
           : `<span class="avatar avatar-placeholder">🎭<br><small>Pick avatar</small></span>`}
         ${isSad ? `<span class="sad-pin" aria-label="marked sad">☹</span>` : ``}
         ${window.Crowns ? window.Crowns.badgeHtml(s.id) : ``}
+        ${window.Islands ? window.Islands.badgeHtml(s.id) : ``}
         ${myPet ? `<img class="card-pet" src="${petImg(myPet.slug)}" alt="Pet: ${myPet.name}" title="${myPet.name}" />` : ``}
         ${window.OrbVault ? window.OrbVault.cardBadgeHtml(s.id) : ``}
         ${avatarSrc ? `<span class="level-badge" title="Level ${level}: ${100 - ringPct} points to level ${level + 1}" aria-label="Level ${level}">Lv ${level}</span>` : ``}

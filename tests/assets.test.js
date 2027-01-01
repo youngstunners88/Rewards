@@ -65,6 +65,19 @@ const poster = path.join(DIR, "orb-unlock-poster.png");
 ok("poster fallback exists", fs.existsSync(poster));
 ok("README documents regeneration", fs.existsSync(path.join(DIR, "README.md")));
 
+console.log("\nMagical island art");
+const ISLES = path.join(__dirname, "..", "src", "assets", "islands");
+const isleSlugs = [...fs.readFileSync(path.join(__dirname, "..", "src", "islands.js"), "utf8").matchAll(/slug: "([a-z-]+)"/g)].map(m => m[1]);
+ok("20 islands are listed", isleSlugs.length === 20 && new Set(isleSlugs).size === 20, isleSlugs.length);
+isleSlugs.forEach(slug => {
+  const bad = ["sky", "thumb", 0, 1, 2, 3, 4, 5, 6].filter(part => {
+    const f = path.join(ISLES, `${slug}-${part}.webp`);
+    if (!fs.existsSync(f) || fs.statSync(f).size > 300 * 1024) return true;
+    return fs.readFileSync(f).subarray(8, 12).toString() !== "WEBP";
+  });
+  ok(`${slug}: sky, thumb and 7 stages are real WebP under 300 KB`, !bad.length, "bad: " + bad.join(", "));
+});
+
 console.log("\nReward reaction clip");
 const clip = path.join(__dirname, "..", "src", "assets", "reactions", "reward-tier3.webm");
 ok("reward-tier3.webm exists", fs.existsSync(clip));

@@ -1147,18 +1147,48 @@ button, .class-tab, .student-card, .card-view-btn { color: var(--ink); }
 .help-section dd { margin: 0; color: var(--ink-soft); line-height: 1.4; }
 
 /* ---- magical islands (900 points) ---- */
-.island-svg { width: 100%; height: auto; display: block; border-radius: 18px; }
-.island-scene { width: 100%; max-width: 560px; margin: 8px auto; border-radius: 18px; box-shadow: 0 10px 30px rgba(0,0,0,.35), 0 0 30px rgba(255,213,74,.35); overflow: hidden; }
-.island-thumb { width: 100%; border-radius: 14px; overflow: hidden; }
-.isl-float { animation: islFloat 4s ease-in-out infinite; transform-origin: 150px 150px; }
-.isl-clouds { animation: islClouds 14s linear infinite alternate; }
-@keyframes islFloat { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
-@keyframes islClouds { from { transform: translateX(-14px); } to { transform: translateX(18px); } }
-.island-card.pickable:hover .isl-float { animation-duration: 1.6s; }
+.island-modal { max-width: 860px; }
+.island-modal.pet-modal > :not(.pet-rays) { position: relative; z-index: 1; }
+.island-modal > .row, .island-picker > .row { bottom: -18px; }
+.island-picker { max-width: 1080px; }
+.island-scene { width: 100%; max-width: min(760px, 66vh); margin: 8px auto; position: relative; z-index: 1; border-radius: 20px; box-shadow: 0 10px 30px rgba(0,0,0,.35), 0 0 30px rgba(255,213,74,.35); overflow: hidden; }
+.isl-scene { position: relative; aspect-ratio: 4 / 3; overflow: hidden; background: #24407a; }
+.isl-scene img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.isl-float { position: absolute; inset: 0; animation: islFloat 6s ease-in-out infinite; }
+.isl-sky { transform: scale(1.06); animation: islSky 40s ease-in-out infinite alternate; }
+.isl-grow { animation: islGrow 1.6s .9s ease-out both; }
+.isl-before { animation: islBefore .5s 2.3s ease-in both; }
+@keyframes islFloat { 0%,100% { transform: translateY(.6%); } 50% { transform: translateY(-1.2%); } }
+@keyframes islSky { from { transform: scale(1.06) translateX(-2%); } to { transform: scale(1.06) translateX(2%); } }
+@keyframes islGrow { 0% { opacity: 0; filter: brightness(2.2); } 60% { opacity: 1; filter: brightness(1.5); } 100% { opacity: 1; filter: none; } }
+@keyframes islBefore { to { opacity: 0; } }
+.isl-fx { position: absolute; inset: 0; pointer-events: none; }
+.isl-fx i { position: absolute; width: calc(9px * var(--s)); height: calc(9px * var(--s)); border-radius: 50%; background: var(--c); opacity: 0; animation: islSpark var(--t) var(--d) ease-in-out infinite; }
+.isl-fx-spark i { box-shadow: 0 0 8px 2px var(--c); width: calc(5px * var(--s)); height: calc(5px * var(--s)); }
+.isl-fx-ember i, .isl-fx-bubble i { animation-name: islRise; }
+.isl-fx-ember i { box-shadow: 0 0 8px 2px var(--c); width: calc(6px * var(--s)); height: calc(6px * var(--s)); }
+.isl-fx-bubble i { background: rgba(255,255,255,.15); border: 2px solid var(--c); width: calc(14px * var(--s)); height: calc(14px * var(--s)); }
+.isl-fx-snow i, .isl-fx-petal i, .isl-fx-leaf i { animation-name: islFall; animation-timing-function: linear; }
+.isl-fx-petal i, .isl-fx-leaf i { border-radius: 90% 10% 90% 10%; width: calc(12px * var(--s)); height: calc(9px * var(--s)); }
+@keyframes islSpark { 0%,100% { opacity: 0; transform: translateY(0) scale(.5); } 50% { opacity: .9; transform: translateY(-16px) scale(1); } }
+@keyframes islRise { 0% { opacity: 0; transform: translate(0, 60px); } 25% { opacity: .9; } 100% { opacity: 0; transform: translate(14px, -150px); } }
+@keyframes islFall { 0% { opacity: 0; transform: translate(0, -60px) rotate(0); } 20%,75% { opacity: .95; } 100% { opacity: 0; transform: translate(50px, 150px) rotate(300deg); } }
+.island-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 14px; margin-bottom: 8px; }
+.pet-card.island-card { cursor: pointer; }
+.pet-card.island-card img { max-width: none; aspect-ratio: 4 / 3; filter: none; }
+.pet-card.island-card.claimed img { filter: grayscale(.75) brightness(.85); }
+.island-tabs { display: flex; gap: 8px; justify-content: center; margin: 10px 0; }
+.island-tab { padding: 8px 18px; border-radius: 999px; border: 3px solid var(--line); background: var(--card); color: var(--ink); font: inherit; font-weight: 800; cursor: pointer; }
+.island-tab[aria-pressed="true"] { background: var(--gold); border-color: var(--gold); color: #3a2a00; }
 .island-builds { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin: 8px 0; }
-.island-build { padding: 4px 10px; border-radius: 999px; background: var(--surface-2); font-weight: 700; font-size: .85rem; opacity: .7; }
-.island-build.done { background: color-mix(in srgb, var(--gold) 40%, var(--card)); opacity: 1; }
+.island-build { padding: 5px 12px; border: 2px solid transparent; border-radius: 999px; background: var(--surface-2); color: var(--ink); font: inherit; font-weight: 700; font-size: .85rem; opacity: .75; }
+.island-build.done { background: color-mix(in srgb, var(--gold) 40%, var(--card)); opacity: 1; cursor: pointer; }
+.island-build.now { border-color: var(--ink); }
 .island-built { text-align: center; font-weight: 900; font-size: 1.15rem; padding: 8px; border-radius: 12px; margin: 6px 0; color: #3a2a00; background: linear-gradient(90deg, #ffd54a, #fff3a8, #ffd54a); animation: heroShine 2s linear infinite; background-size: 200% 100%; }
-.card-island { position: absolute; left: -10px; top: 40%; z-index: 6; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-size: 1.25rem;
-  background: var(--card); border: 3px solid #4cd9ff; box-shadow: 0 0 12px rgba(76,217,255,.8), var(--shadow); pointer-events: none; animation: petFloat 2.8s ease-in-out infinite; }
-@media (prefers-reduced-motion: reduce) { .isl-float, .isl-clouds, .card-island, .island-built { animation: none !important; } }
+.card-island { position: absolute; left: -12px; top: 36%; z-index: 6; width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; font-size: 1.25rem; cursor: pointer;
+  background: var(--card); border: 3px solid #4cd9ff; box-shadow: 0 0 12px rgba(76,217,255,.8), var(--shadow); animation: petFloat 2.8s ease-in-out infinite; }
+.card-island img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; display: block; }
+.card-island-pick { border-color: var(--gold); box-shadow: 0 0 14px var(--gold), var(--shadow); }
+.card-island-pick b { position: absolute; top: 100%; margin-top: -6px; padding: 1px 7px; border-radius: 999px; background: #ffd54a; color: #3a2a00; font-size: .68rem; line-height: 1.4; }
+@media (max-width: 520px) { .island-grid { grid-template-columns: repeat(2, 1fr); gap: 8px; } }
+@media (prefers-reduced-motion: reduce) { .isl-float, .isl-sky, .isl-fx i, .isl-grow, .card-island, .island-built { animation: none !important; } .isl-before, .isl-fx { display: none !important; } }

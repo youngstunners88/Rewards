@@ -22,7 +22,7 @@ const HTTP_PORT = 8799;
 const CDP_PORT = 9333;
 const BROWSER = process.env.CHROME_BIN || "chromium";
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css",
-  ".png": "image/png", ".jpg": "image/jpeg", ".webm": "video/webm", ".mp4": "video/mp4",
+  ".png": "image/png", ".webp": "image/webp", ".jpg": "image/jpeg", ".webm": "video/webm", ".mp4": "video/mp4",
   ".mp3": "audio/mpeg", ".json": "application/json", ".svg": "image/svg+xml" };
 
 let passed = 0, failed = 0;
@@ -188,6 +188,42 @@ async function main() {
     ok("winning the 95-point break pays the penalty off (next goal 65)", noise.done === true && noise.paid.target === 65 && noise.paid.penalty === 0, noise);
     ok("a later strike raises the new goal to 80, no second warning", noise.again.target === 80 && noise.again.warned === true, noise.again);
     ok("clearing strikes restores the goal and the warning", noise.cleared.target === 65 && noise.cleared.warned === false, noise.cleared);
+
+    console.log("\nMagical islands");
+    const isle = await evaluate(`(async () => {
+      const wait = ms => new Promise(r => setTimeout(r, ms));
+      const shut = () => document.querySelectorAll('.modal-backdrop').forEach(n => n.remove());
+      const btn = t => [...document.querySelectorAll('.modal button')].find(b => b.textContent.includes(t));
+      const loaded = async () => { const im = [...document.querySelectorAll('.isl-scene img')]; await Promise.all(im.map(i => i.decode())); return im.length; };
+      const keep = JSON.stringify(state.dayScores), sel = state.selectedId;
+      const bag = state.dayScores[state.currentDateKey] = state.dayScores[state.currentDateKey] || {};
+      shut(); bag.leah = 0; render();
+      openIslandPicker('leah'); const cards = document.querySelectorAll('.island-card').length;
+      document.querySelector('.island-card[data-slug="dino-valley"]').click();
+      const lockedPick = !!btn('Choose this island'); shut();
+      bag.leah = 905; render();
+      const nudge = document.querySelector('[data-student-id="leah"] .card-island-pick'); const hadNudge = !!nudge; nudge.click();
+      document.querySelector('.island-card[data-slug="dino-valley"]').click();
+      const previewImgs = await loaded(); btn('Fully built').click(); await loaded();
+      const full = document.querySelector('.isl-land').src;
+      btn('Choose this island').click(); await loaded();
+      const claimed = window.Islands.islandFor('leah').slug, celebrated = /Dino Valley/.test(document.querySelector('.modal h2').textContent);
+      shut(); render();
+      const badge = !!document.querySelector('[data-student-id="leah"] .card-island img');
+      bag.leah = 1205; document.querySelector('[data-student-id="leah"] .card-island').click(); await loaded();
+      const done = document.querySelectorAll('.island-build.done').length;
+      shut(); openIslandPreview('lily', window.Islands.ISLANDS.find(i => i.slug === 'dino-valley'));
+      const taken = /Taken by/.test(document.querySelector('.modal').textContent) && !btn('Choose this island');
+      shut(); localStorage.removeItem('rewards.islandClaims.v1');
+      state.dayScores = JSON.parse(keep); state.selectedId = sel; render();
+      return { cards, lockedPick, hadNudge, previewImgs, full, claimed, celebrated, badge, done, taken };
+    })()`);
+    ok("picker shows 20 islands, and looking is free before 900 points", isle.cards === 20 && !isle.lockedPick, isle);
+    ok("a 900-point student without an island sees Choose!", isle.hadNudge, isle);
+    ok("preview art loads and shows the fully built island", isle.previewImgs === 2 && /dino-valley-6\.webp/.test(isle.full), isle);
+    ok("choosing claims, celebrates and shows the island on the card", isle.claimed === "dino-valley" && isle.celebrated && isle.badge, isle);
+    ok("1,205 points = four builds", isle.done === 4, isle);
+    ok("a classmate cannot take the same island", isle.taken, isle);
 
     console.log("\nRare orb unlock");
     const orb = await evaluate(`(() => {

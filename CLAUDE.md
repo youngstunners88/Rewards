@@ -24,6 +24,10 @@ A fun, colorful web app that helps teachers track student rewards, behavior, and
 - **Rare Orbs (700 all-time points):** 12 one-of-a-kind kinds per class, a 7-second
   Blender unlock animation, and teacher-mediated swap / hand-over as the only way
   to change kind (`src/orbs.js`, `src/assets/orbs/`).
+- **Magical islands (900 all-time points):** 20 one-of-a-kind islands per class with
+  six themed builds each, one every 100 points (`src/islands.js`,
+  `src/assets/islands/`). `ISLAND_REPICKS` in `src/migrations.js` gives a listed
+  student one free re-pick.
 - **Signature jiggles:** each avatar reacts to a point gain in its own deterministic
   way (`src/logic.js` + `src/reactions.js`). Visual effects attach AFTER `render()`.
 - **Help + guided tour:** ❓ Help button (`src/tour.js`) with a skippable tour and a
@@ -48,6 +52,8 @@ A fun, colorful web app that helps teachers track student rewards, behavior, and
   HyperFrames-authored animations where rendering succeeded, CSS/JS fallback elsewhere
 - **Orbs:** `src/orbs.js` (`window.OrbVault`) + Blender-rendered assets in
   `src/assets/orbs/`; regenerate with `blender -b -noaudio --python tools/render_orbs.py`
+- **Islands:** `src/islands.js` (`window.Islands`) + layered WebP art (sky + transparent
+  island per build stage); regenerate with `python tools/render_islands.py` (`pip install bpy`)
 - **Desktop:** Electron (`electron-main.js`, root `package.json`) + electron-builder,
   cross-platform installers built via `.github/workflows/build-desktop.yml` on tag push
 - **Web hosting:** GitHub Pages via `.github/workflows/deploy-pages.yml`
@@ -95,7 +101,7 @@ A fun, colorful web app that helps teachers track student rewards, behavior, and
 - **School-specific data lives in `src/config.js` / `src/students.js`**, not buried in
   logic. Keep new thresholds configurable so forks don't need code edits.
 - **Bump the `?v=N` cache-bust on every local script/style in `index.html`** when any
-  of them changes (currently `v=44`).
+  of them changes (currently `v=45`).
 
 ## How to run locally
 

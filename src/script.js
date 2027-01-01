@@ -916,18 +916,28 @@ function openIslandView(studentId, justBuilt) {
   const pts = totalScoreFor(studentId), stage = I.stageFor(pts), next = I.nextStageAt(pts);
   closeModal();
   const back = el("div", "modal-backdrop");
-  const modal = el("div", "modal modal-wide island-modal");
+  const modal = el("div", "modal island-modal");
   modal.appendChild(el("h2", null, `🏝 ${st.name}'s ${isl.name}`));
-  const scene = el("div", "island-scene"); scene.innerHTML = I.svg(isl, stage, "island-svg"); modal.appendChild(scene);
+  const scene = el("div", "island-scene"); scene.innerHTML = I.sceneHtml(isl, stage, justBuilt ? stage - 1 : undefined); modal.appendChild(scene);
   if (justBuilt && stage > 0) {
-    const b = el("div", "island-built", `🔨 New build unlocked: ${I.BUILDS[stage - 1]}!`); modal.appendChild(b);
+    modal.appendChild(el("div", "island-built", `🔨 New build: ${isl.builds[stage - 1]}!`));
     try { playPetFanfare(); fireConfettiBurst(); } catch (e) {}
   }
   modal.appendChild(el("p", "picker-status",
-    next ? `${isl.blurb}. Next build: ${I.BUILDS[stage]} at ${next} points (${Math.max(0, next - pts)} to go).`
+    next ? `${isl.blurb}. Next build: ${isl.builds[stage]} at ${next} points (${Math.max(0, next - pts)} to go).`
     : `${isl.blurb}. Every build is complete. Legendary island! 🌈`));
+  // Tap a finished build to look back at how the island was then.
   const list = el("div", "island-builds");
-  I.BUILDS.forEach((b, i) => { list.appendChild(el("span", "island-build" + (i < stage ? " done" : ""), (i < stage ? "✓ " : "🔒 ") + b)); });
+  isl.builds.forEach((b, i) => {
+    const done = i < stage;
+    const chip = button((done ? "✓ " : "🔒 ") + b, "island-build" + (done ? " done" : ""), () => {
+      scene.innerHTML = I.sceneHtml(isl, i + 1);
+      list.querySelectorAll(".now").forEach(n => n.classList.remove("now"));
+      chip.classList.add("now");
+    });
+    chip.disabled = !done; if (i === stage - 1) chip.classList.add("now");
+    list.appendChild(chip);
+  });
   modal.appendChild(list);
   const row = el("div", "row"); row.appendChild(button("Close", "btn btn-primary", closeModal)); modal.appendChild(row);
   back.appendChild(modal); back.addEventListener("click", (e) => { if (e.target === back) closeModal(); });
@@ -935,15 +945,24 @@ function openIslandView(studentId, justBuilt) {
 }
 function celebrateIsland(studentId, isl) {
   const st = allStudentsRaw().find(s => s.id === studentId); const name = st ? st.name : "Student";
+  const stage = window.Islands.stageFor(totalScoreFor(studentId));
   const back = el("div", "modal-backdrop pet-celebrate hero-celebrate");
   const modal = el("div", "modal pet-modal island-modal");
-  modal.innerHTML = `<div class="pet-rays"></div><div class="hero-banner">🏝 ISLAND CLAIMED 🏝</div><div class="island-scene">${window.Islands.svg(isl, 0, "island-svg")}</div><h2></h2><p class="help">${isl.blurb}. Nobody else in this class can have it. Keep earning points to build on it!</p>`;
+  modal.innerHTML = `<div class="pet-rays"></div><div class="hero-banner">🏝 ISLAND CLAIMED 🏝</div><div class="island-scene">${window.Islands.sceneHtml(isl, stage, 0)}</div><h2></h2><p class="help">${isl.blurb}. Nobody else in this class can have it. Keep earning points to build on it!</p>`;
   modal.querySelector("h2").textContent = `${name} owns ${isl.name}!`;
   const row = el("div", "row"); row.appendChild(button("Let's build!", "btn btn-primary", () => { try { speechSynthesis.cancel(); } catch (e) {} closeModal(); render(); }));
   modal.appendChild(row); back.appendChild(modal); document.body.appendChild(back);
   try { playPetFanfare(); } catch (e) {}
   try { if ("speechSynthesis" in window) { setTimeout(() => { const u = new SpeechSynthesisUtterance(`${name} has claimed ${isl.name}! Time to build!`); u.rate = 0.95; speechSynthesis.cancel(); speechSynthesis.speak(u); }, 900); } } catch (e) {}
   fireConfettiBurst(); setTimeout(fireConfettiBurst, 800); setTimeout(fireConfettiBurst, 1700);
+}
+/* Who owns each island in this student's class, and may this student pick? */
+function islandChoice(studentId, isl) {
+  const I = window.Islands, r = I.resolve(I.classOf(studentId));
+  const ownerId = Object.keys(r.owners).find(id => r.owners[id] === isl.slug);
+  const owner = ownerId ? allStudentsRaw().find(s => s.id === ownerId) : null;
+  const eligible = totalScoreFor(studentId) >= I.ISLAND_POINTS;
+  return { ownerId, ownerName: owner ? owner.name : "a classmate", eligible, canPick: eligible && !ownerId && !r.owners[studentId] };
 }
 function openIslandPicker(studentId, justUnlocked) {
   const I = window.Islands; if (!I) return;
@@ -953,34 +972,57 @@ function openIslandPicker(studentId, justUnlocked) {
   const r = I.resolve(cid), pts = totalScoreFor(studentId), eligible = pts >= I.ISLAND_POINTS;
   closeModal();
   const back = el("div", "modal-backdrop");
-  const modal = el("div", "modal modal-wide pet-picker");
+  const modal = el("div", "modal island-picker");
   modal.appendChild(el("h2", null, `🏝 Magical islands · ${cls ? cls.label : ""}`));
   modal.appendChild(el("p", "picker-status" + (eligible && r.left > 0 ? " pet-hurry" : ""),
-    !eligible ? `${st.name} has ${pts} points. Reach ${I.ISLAND_POINTS} (${I.ISLAND_POINTS - pts} to go) to choose a magical island! ${r.left} of ${I.SLOTS} are free in this class.`
+    !eligible ? `${st.name} has ${pts} points. Reach ${I.ISLAND_POINTS} (${I.ISLAND_POINTS - pts} to go) to choose a magical island! Tap one to look around.`
     : r.left <= 0 ? `All ${I.SLOTS} islands in this class are taken.`
-    : `${justUnlocked ? "🎉 900 points! " : ""}Choose where you'll build. ${r.left} of ${I.SLOTS} islands are free, and each belongs to ONE student!`));
-  const grid = el("div", "pet-grid");
+    : `${justUnlocked ? `🎉 ${I.ISLAND_POINTS} points! ` : ""}${st.name}, tap an island to look around before you choose. ${r.left} of ${I.SLOTS} are free, and each belongs to ONE student!`));
+  const grid = el("div", "island-grid");
   I.ISLANDS.forEach(isl => {
-    const ownerId = Object.keys(r.owners).find(id => r.owners[id] === isl.slug);
-    const owner = ownerId ? allStudentsRaw().find(s => s.id === ownerId) : null;
-    const canPick = eligible && !ownerId;
+    const c = islandChoice(studentId, isl);
     const card = document.createElement("button"); card.type = "button";
-    card.className = "pet-card island-card" + (ownerId ? " claimed" : "") + (canPick ? " pickable" : "");
-    card.disabled = !canPick;
-    card.setAttribute("aria-label", `${isl.name}. ${ownerId ? "Owned by " + (owner ? owner.name : "a classmate") : canPick ? "choose this island" : "locked until 900 points"}`);
-    card.innerHTML = `<div class="island-thumb">${I.svg(isl, 0, "island-svg")}</div><span class="pet-name">${isl.name}</span><span class="pet-blurb">${isl.blurb}</span>
-      ${ownerId ? `<span class="pet-owner">Taken · ${owner ? owner.name : "a classmate"}</span>` : (!eligible ? `<span class="pet-lock">🔒 ${I.ISLAND_POINTS} pts</span>` : "")}`;
-    card.addEventListener("click", () => {
-      if (!canPick) return;
-      if (!confirm(`Build on ${isl.name}? Only one student in this class can own it and it can't be changed.`)) return;
-      if (I.claim(studentId, isl.slug, totalScoreFor(studentId))) { closeModal(); render(); celebrateIsland(studentId, isl); }
-      else { alert("Oh no, someone just took that island! Choose another."); openIslandPicker(studentId, false); }
-    });
+    card.className = "pet-card island-card" + (c.ownerId ? " claimed" : "") + (c.canPick ? " pickable" : "");
+    card.dataset.slug = isl.slug;
+    card.innerHTML = `<img src="${I.thumb(isl)}" alt="" loading="lazy" /><span class="pet-name">${isl.name}</span><span class="pet-blurb">${isl.blurb}</span>`;
+    if (c.ownerId) card.appendChild(el("span", "pet-owner", `Taken · ${c.ownerName}`));
+    else if (!eligible) card.appendChild(el("span", "pet-lock", `🔒 ${I.ISLAND_POINTS} pts`));
+    card.addEventListener("click", () => openIslandPreview(studentId, isl));
     grid.appendChild(card);
   });
   modal.appendChild(grid);
   const row = el("div", "row"); row.appendChild(button("Close", "btn btn-settings", closeModal)); modal.appendChild(row);
   back.appendChild(modal); back.addEventListener("click", (e) => { if (e.target === back) closeModal(); });
+  document.body.appendChild(back);
+}
+/* A close look at one island, bare and fully built, before choosing it. */
+function openIslandPreview(studentId, isl) {
+  const I = window.Islands, c = islandChoice(studentId, isl);
+  closeModal();
+  const back = el("div", "modal-backdrop");
+  const modal = el("div", "modal island-modal");
+  modal.appendChild(el("h2", null, `🏝 ${isl.name}`));
+  const scene = el("div", "island-scene"); modal.appendChild(scene);
+  const tabs = el("div", "island-tabs");
+  const show = (stage, tab) => {
+    scene.innerHTML = I.sceneHtml(isl, stage);
+    tabs.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(b === tab)));
+  };
+  const bare = button("🌱 At the start", "island-tab", () => show(0, bare));
+  const full = button("🏰 Fully built", "island-tab", () => show(I.MAX_STAGE, full));
+  tabs.appendChild(bare); tabs.appendChild(full); modal.appendChild(tabs); show(0, bare);
+  modal.appendChild(el("p", "picker-status", `${isl.blurb}. You will build: ${isl.builds.join(", ")}.`));
+  if (c.ownerId) modal.appendChild(el("p", "picker-status", `Taken by ${c.ownerName}.`));
+  else if (!c.eligible) modal.appendChild(el("p", "picker-status", `🔒 Unlocks at ${I.ISLAND_POINTS} points.`));
+  else if (c.canPick) modal.appendChild(el("p", "help", "Only one student in this class can own it, and it can't be changed later."));
+  const row = el("div", "row");
+  row.appendChild(button("← All islands", "btn btn-settings", () => openIslandPicker(studentId, false)));
+  if (c.canPick) row.appendChild(button("Choose this island!", "btn btn-primary", () => {
+    if (I.claim(studentId, isl.slug, totalScoreFor(studentId))) { closeModal(); render(); celebrateIsland(studentId, isl); }
+    else { alert("Oh no, someone just took that island! Choose another."); openIslandPicker(studentId, false); }
+  }));
+  modal.appendChild(row); back.appendChild(modal);
+  back.addEventListener("click", (e) => { if (e.target === back) closeModal(); });
   document.body.appendChild(back);
 }
 
@@ -1935,7 +1977,7 @@ function renderRoster() {
           : `<span class="avatar avatar-placeholder">🎭<br><small>Pick avatar</small></span>`}
         ${isSad ? `<span class="sad-pin" aria-label="marked sad">☹</span>` : ``}
         ${window.Crowns ? window.Crowns.badgeHtml(s.id) : ``}
-        ${window.Islands ? window.Islands.badgeHtml(s.id) : ``}
+        ${window.Islands ? window.Islands.badgeHtml(s.id, totalPts) : ``}
         ${myPet ? `<img class="card-pet" src="${petImg(myPet.slug)}" alt="Pet: ${myPet.name}" title="${myPet.name}" />` : ``}
         ${window.OrbVault ? window.OrbVault.cardBadgeHtml(s.id) : ``}
         ${avatarSrc ? `<span class="level-badge" title="Level ${level}: ${100 - ringPct} points to level ${level + 1}" aria-label="Level ${level}">Lv ${level}</span>` : ``}
@@ -1954,6 +1996,8 @@ function renderRoster() {
       </span>
     `;
     card.addEventListener("click", (e) => {
+      const islandBtn = e.target.closest('[data-role="island-btn"]');
+      if (islandBtn) { e.stopPropagation(); e.preventDefault(); openIslandPicker(s.id, false); return; }
       const frame = e.target.closest('[data-role="avatar-frame"]');
       if (frame) { e.stopPropagation(); e.preventDefault(); openAvatarPicker(s.id); return; }
       const viewBtn = e.target.closest('[data-role="view-btn"]');

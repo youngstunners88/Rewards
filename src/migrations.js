@@ -254,6 +254,25 @@
     }
   }
 
+  /* ---------- One free island re-pick ----------
+     Students listed here chose before the new island art arrived, so any island
+     claim made before `before` is let go and they choose again. A claim made
+     after that moment is never touched. Runs on every cloud copy too (see
+     sync.js), so an old device can't bring the first choice back. */
+  const ISLAND_REPICKS = [
+    { studentId: "sunny", before: 1798764165949 },   // 2027-01-01 00:42 UTC
+  ];
+  function releaseIsland(store, fix) {
+    const key = PREFIX + "islandClaims.v1";
+    const claims = asObject(read(store, key));
+    const v = claims[fix.studentId];
+    if (typeof v !== "string") return;
+    const ts = Number(v.slice(v.lastIndexOf("@") + 1)) || 0;
+    if (ts >= fix.before) return;
+    delete claims[fix.studentId];
+    write(store, key, claims);
+  }
+
   /* Same repairs on a plain { key: string } snapshot (used by sync.js). */
   function applyToSnapshot(snapshot) {
     const copy = Object.assign({}, snapshot);
@@ -270,13 +289,17 @@
       try { removeFakePoints(store, fix); }
       catch (err) { console.warn("[rewards-migrations] failed", fix, err); }
     }
+    for (const fix of ISLAND_REPICKS) {
+      try { releaseIsland(store, fix); }
+      catch (err) { console.warn("[rewards-migrations] failed", fix, err); }
+    }
     for (const move of MOVES) {
       try { moveStudentData(store, move); }
       catch (err) { console.warn("[rewards-migrations] failed", move, err); }
     }
   }
 
-  const api = { MOVES, FAKE_POINTS, apply, applyToSnapshot, moveStudentData, replay };
+  const api = { MOVES, FAKE_POINTS, ISLAND_REPICKS, apply, applyToSnapshot, moveStudentData, replay };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   if (root) root.RewardsMigrations = api;
   if (typeof window !== "undefined" && window.localStorage) {

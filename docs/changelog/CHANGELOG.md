@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.5.0 — New magical islands
+- All islands are redrawn as detailed 3D scenes that float in a moving sky.
+  There are now 20 per class instead of 12. The 12 old names are still here, so
+  students who already chose keep their island with the new art.
+- New: Blossom Bay, Dino Valley, Treasure Lagoon, Clockwork Cay, Autumn Hollow,
+  Moonbeam Base, Honey Meadow and Toybox Isle.
+- Every island has its own six builds (an igloo, a rocket, a lost temple...).
+- Students can look around an island, bare and fully built, before choosing.
+- Student cards show a picture of the island. Tap it to visit. Students with
+  enough points and no island see a "Choose!" button.
+- Sunny can choose an island again. The first choice is free for classmates.
+
 ## 0.4.1 — Jayden's points corrected
 - A developer test on 21 December added 850 fake points and a gold crown to
   Jayden in Top Stars 4B A. The update removes exactly those. Points from

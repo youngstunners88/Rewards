@@ -178,5 +178,22 @@ test("Jayden: a real day under 850 and a crown chosen later are kept", () => {
   eq(j(s, CROWNS).jayden, "sunburst@1797999999999");
 });
 
+const ISLES = P + "islandClaims.v1";
+test("Sunny: the first island is released, classmates keep theirs", () => {
+  const s = new Store({ [ISLES]: JSON.stringify({ sunny: "dragon-peak@1798700000000", rio: "crystal-cove@1798700000001" }) });
+  M.apply(s);
+  deep(j(s, ISLES), { rio: "crystal-cove@1798700000001" });
+});
+test("Sunny: the new island is kept, on every boot", () => {
+  const v = "dino-valley@" + (M.ISLAND_REPICKS[0].before + 60000);
+  const s = new Store({ [ISLES]: JSON.stringify({ sunny: v }) });
+  M.apply(s); M.apply(s);
+  eq(j(s, ISLES).sunny, v);
+});
+test("Sunny: an old cloud copy can't bring the first island back", () => {
+  const out = M.applyToSnapshot({ [ISLES]: JSON.stringify({ sunny: "dragon-peak@1798700000000" }) });
+  eq(JSON.parse(out[ISLES]).sunny, undefined);
+});
+
 console.log(`\n${passed} passed, ${failed} failed\n`);
 if (failed) process.exit(1);

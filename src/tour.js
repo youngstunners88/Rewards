@@ -16,7 +16,7 @@
     return {
       first: g.config.firstTarget, next: g.config.nextTarget, reward: g.reward,
       noise: g.noise.penaltyPoints, pet: PET_POINTS,
-      orb: window.OrbVault.ORB_POINTS, crown: window.Crowns.CROWN_POINTS,
+      orb: window.OrbVault.ORB_POINTS, crown: window.Crowns.CROWN_POINTS, island: window.Islands.ISLAND_POINTS,
     };
   }
   const hasOwnClassroom = () => window.RewardsTeacher.mode() === "own";
@@ -37,7 +37,7 @@
       { icon: "☹", title: "Sad face", at: '[data-action="sad"]', text: "A gentle warning for the student you picked. It takes no points away and clears the next day." },
       { icon: "🔊", title: "Too loud!", at: "#noise-btn", text: `For the whole class. The first tap each day is a warning. Each tap after that adds ${n.noise} points to the class goal.` },
       { icon: "🎯", title: "Class goal", at: ".goal-top, .goal-track, .goal-sub", text: `Everyone's points fill this bar. When it is full, the class wins: ${n.reward}. Tap ⚙ to change the goal or the prize.` },
-      { icon: "🎁", title: "Big prizes", at: ".pet-race, .orb-race", text: `Students win a pet at ${n.pet} points, a rare orb at ${n.orb} and a crown at ${n.crown}. These use all-time points.` },
+      { icon: "🎁", title: "Big prizes", at: ".pet-race, .orb-race", text: `Students win a pet at ${n.pet} points, a rare orb at ${n.orb}, a crown at ${n.crown} and an island at ${n.island}. These use all-time points.` },
       { icon: "🏆", title: "Leaderboard", at: ".leaderboard-wrap", text: "See the top 5 students. Tap the button to switch between today and all-time." },
       { icon: "🧪", title: "Test scores", at: ".test-scores-wrap", text: "Tap + Add score and type a mark out of 20. The app works out the points." },
       { icon: "📝", title: "Lesson Log", at: "#lesson-log-btn", text: "Type what you taught or paste screenshots. The app writes a short summary you can save. Needs internet." },
@@ -64,7 +64,7 @@
       ["🧒 Student card", [
         ["Tap the name", "Picks the student. Tap again to unpick."],
         ["Tap the picture", "Choose or change the avatar. Each avatar can only be used by one student."],
-        ["👁", "Opens the student's records, pet, crown and orb. You can also clear a sad face or remove the student here."],
+        ["👁", "Opens the student's records, pet, crown, orb and island. You can also clear a sad face or remove the student here."],
         ["🕘 Check in", "Marks the student as here. 5 or more minutes early: 5 points. 4 minutes early: 3. On time: 2. More than 5 minutes late: 1."],
         ["Lv", "The student's level. It goes up every 100 points."],
       ]],
@@ -78,10 +78,11 @@
         ["🎉 Goal reached!", "Shows when the bar is full. Tap it to celebrate, then tap Done to start the next goal."],
         ["⚙ on the bar", "Change the goal or the prize, restart today's goals, or clear today's noise strikes."],
       ]],
-      ["🎁 Pets, orbs and crowns", [
+      ["🎁 Pets, orbs, crowns and islands", [
         ["🐾 Pets", `At ${n.pet} all-time points, a student picks one pet. They cannot change it later.`],
         ["🔮 Orbs", `At ${n.orb} all-time points, a student reveals a surprise orb. In the orb case, students can swap orbs or hand one over.`],
         ["👑 Crowns", `At ${n.crown} all-time points, a student picks one crown. Tap 👁 on their card to find it.`],
+        ["🏝 Islands", `At ${n.island} all-time points, a student chooses one island. Tap an island to look around first. A new build appears every 100 points. Tap the island on a student's card to visit it.`],
       ]],
       ["🏆 Scores", [
         ["Show all-time / Show today", "Switches the leaderboard."],

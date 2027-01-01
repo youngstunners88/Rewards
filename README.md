@@ -18,9 +18,11 @@ No frameworks, no build step, no accounts, no tracking.
   or change each other's students. Settings → My classroom shows the code and
   lets them add / rename / remove classes. Devices that already had data are
   untouched.
-- **Magical islands (900 points).** Each class has 12 islands. At 900 a student
+- **Magical islands (900 points).** Each class has 20 3D-rendered islands (Dragon Peak,
+  Candy Cliffs, Dino Valley, Moonbeam Base...). At 900 a student looks around,
   picks ONE (locked to them in that class) and builds on it: a new build every
-  100 points (hut, garden, tower, bridge, castle, sky rainbow).
+  100 points, six in all, with its own buildings on every island. The art is
+  made by `tools/render_islands.py`.
 - **Rare 800-point crowns.** Each class has 12 crown designs, one student each.
   Crown holders (and anyone at 800+) glow gold and get a hero dance and a spoken
   super-hero announcement.
@@ -51,7 +53,7 @@ No frameworks, no build step, no accounts, no tracking.
 | `docs/` | Teacher guides, API map, changelog |
 | `ops/` | Deploy, monitoring, scripts |
 | `tests/` | Logic unit tests + Chromium browser smoke test |
-| `tools/` | Blender script that generates the orb assets |
+| `tools/` | Blender scripts that generate the orb and island art |
 | root | Electron wrapper (`package.json`, `electron-main.js`) + CI workflows |
 
 ## Quick start (local)
